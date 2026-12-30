@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="app_name" translatable="false">Medabots Infinity</string>
   <string name="shader_seed_digest" translatable="false" />
@@ -11,7 +11,7 @@
     <item>Medabots Infinity</item>
   </string-array>
   <string-array name="game_dols" translatable="false">
-    <item></item>
+    <item>6945911b85ffc3d7df025f99d10646024c3a3a830ae65f7f97d0c3ee5bcc0b25</item>
   </string-array>
   <string-array name="game_rels" translatable="false">
     <item />
