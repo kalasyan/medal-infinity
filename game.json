@@ -1,14 +1,14 @@
 {
-  "title": "BIONICLE (Europe)",
-  "slug": "bionicle-gvop69",
+  "title": "Medabots Infinity",
+  "slug": "medabots-infinity",
   "version": "0.1.0",
-  "android_package": "dev.kalasyan.bionicle.eu",
+  "android_package": "com.kalasyan.medabotsinfinity",
   "games": [
     {
-      "id": "GVOP69",
-      "title": "BIONICLE (Europe)",
+      "id": "GM6EE9",
+      "title": "Medabots Infinity",
       "console": "gc",
-      "main_dol_sha256": "200f0b26474fd44b85ad80948fcba20150a0a802eca4bc8f81185362581f195f",
+      "main_dol_sha256": "",
       "target_fps": 0,
       "idle": "",
       "lift": {

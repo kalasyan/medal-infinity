@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name" translatable="false">BIONICLE (Europe)</string>
+  <string name="app_name" translatable="false">Medabots Infinity</string>
   <string name="shader_seed_digest" translatable="false" />
   <string name="eop_version" translatable="false">v0.1.21</string>
   <string name="kami_version" translatable="false">main @ 5edcd97</string>
   <string-array name="game_ids" translatable="false">
-    <item>GVOP69</item>
+    <item>GM6EE9</item>
   </string-array>
   <string-array name="game_titles" translatable="false">
-    <item>BIONICLE (Europe)</item>
+    <item>Medabots Infinity</item>
   </string-array>
   <string-array name="game_dols" translatable="false">
-    <item>200f0b26474fd44b85ad80948fcba20150a0a802eca4bc8f81185362581f195f</item>
+    <item></item>
   </string-array>
   <string-array name="game_rels" translatable="false">
     <item />

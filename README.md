@@ -1,49 +1,27 @@
-<div align="center">
+# Medabots Infinity (GameCube)
 
-<img src="launcher/icon.png" alt="BIONICLE emblem" width="128">
+A native port of *Medabots Infinity*, made from your own disc. **Not started yet: this is the template, waiting for a disc.**
 
-# BIONICLE (GameCube, Europe)
+It is a modified version of [Bionicle-GC-Recomp](https://github.com/thebabyhippo303/Bionicle-GC-Recomp) by
+[thebabyhippo303 and the Nimbus Recomp Project](https://nimbusrecomp.org), by way of our version for the European disc of
+BIONICLE. They made the port, its launchers and the tools it stands on: Nimbus Lifter, Kami-No-Shinden and Eye of Providence.
+This one isn't made or endorsed by them.
 
-Support for the **European disc (`GVOP69`)** in the native port of *BIONICLE* by the Nimbus Recomp Project
+## Starting with a disc
 
-</div>
+    python3 tools/new_disc.py DISC          # what the disc is
+    python3 tools/new_disc.py DISC --set    # make it the disc this port is for
 
-## Based on Nimbus's port
+Then make `lift/gx.json` with the lifter's `chain/dgx/dgx_game.py`, and build as in [`docs/BUILDING.md`](docs/BUILDING.md)
+with `--as-released`.
 
-This is a modified version of **[Bionicle-GC-Recomp](https://github.com/thebabyhippo303/Bionicle-GC-Recomp)** by
-**[thebabyhippo303 and the Nimbus Recomp Project](https://nimbusrecomp.org)**. They made the port, its launchers and every tool it stands on:
-
-- [Nimbus Lifter](https://github.com/thebabyhippo303/Nimbus-Lifter), which translates the game's PowerPC code to C
-- [Kami-No-Shinden](https://github.com/thebabyhippo303/Kami-No-Shinden), the GameCube host
-- [Eye of Providence](https://github.com/thebabyhippo303/eye-of-providence), the Vulkan renderer
-
-Their port runs the USA disc (`GVOE69`). If that is the disc you have, use theirs. This one isn't made or endorsed by
-them, so please report its problems here and not to them.
-
-## What this version changes (since 2026-12-30)
-
-- Accepts the European disc, which has English, French, German, Spanish, Italian and Danish according to GameTDB.
-- `patches/host-pal.patch` adds to the host: 50 Hz PAL video timing (used only when the game asks for it), the PAL video
-  mode the console leaves in memory for a European disc, the picture of interlaced PAL modes, movies centred in them, and the console's language setting (`--language es`).
-- The Android app passes the phone's language to the game.
-- The Android app prepares its shaders while it loads, with the list from Nimbus's own release and
-  the ones only the European game uses (`patches/shaders-europe.json`), so play doesn't stutter.
-- Its own Android package name, so it installs beside the original.
-
-## Status
-
-**In progress.** On Android (AYN Thor) it starts, shows its menus and subtitles in Spanish and plays at 50 fps. Saving
-and loading work. Only the first level was tried so far, and nobody has checked the sound by ear, though there is some. Linux and Windows are untested.
-
-## Building
-
-See [`docs/BUILDING.md`](docs/BUILDING.md). Use `--as-released`: the patch is made for the host version in `versions.json`.
+Still to do: the icons, which are BIONICLE's, and `patches/shaders.db`, the optional list of shaders.
 
 ## No game data
 
-There is no game code or art in this repository. You need your own copy of the European disc.
+There is no game code or art in this repository.
 
 ## License
 
 **GPL-3.0-only** (`LICENSE`), the same as the original. Third-party parts are in [`PROVENANCE.md`](PROVENANCE.md), with their
-licenses in `LICENSES/`. BIONICLE belongs to its owners.
+licenses in `LICENSES/`.

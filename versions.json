@@ -38,12 +38,5 @@
     "version": "3.4.10",
     "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.10/SDL3-3.4.10.tar.gz",
     "sha256": "12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785"
-  },
-  "shader_seed": {
-    "version": "Bionicle-GC-Recomp v0.1.1",
-    "url": "https://github.com/thebabyhippo303/Bionicle-GC-Recomp/releases/download/v0.1.1/bionicle-gvoe69-android-arm64.apk",
-    "sha256": "47df8d007e949c3702b85c4a334c47136ce64e8909799b69e7f529f4c2601786",
-    "file": "assets/shaders/GVOE69/initial_pipeline_cache.db",
-    "file_sha256": "1be64c22a2717ab099360464bc7389ed6f5e894371d48617304cd255e1026cb2"
   }
 }

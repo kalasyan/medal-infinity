@@ -1,14 +1,14 @@
 {
   "$schema": "https://recomp.fyi/schema/v1.json",
-  "game": "BIONICLE",
+  "game": "Medabots Infinity",
   "system": "GameCube",
   "type": "recomp",
   "original": {
-    "region": "Europe",
-    "serial": "GVOP69"
+    "region": "USA",
+    "serial": "GM6EE9"
   },
-  "project": "bionicle-gc-recomp-eu",
-  "status": "in-progress",
+  "project": "medabots-infinity",
+  "status": "planned",
   "targets": [
     "Linux",
     "Windows",

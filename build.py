@@ -22,7 +22,6 @@ import os
 import re
 import secrets
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -554,38 +553,11 @@ def signing_key() -> tuple[Path, str]:
     return ks, pw.read_text()
 
 
-def shader_seed() -> Path:
-    """The list of shaders in Nimbus's release for the USA disc, and the ones only the European game was seen to use. With it they
-    are made while the game loads and not in the middle of play."""
-    pin = VERSIONS["shader_seed"]
-    seed = STACK / "shader-seed" / pin["file_sha256"][:12] / Path(pin["file"]).name
-    if not seed.is_file() or sha256(seed) != pin["file_sha256"]:
-        apk = download(pin["url"], STACK / Path(pin["url"]).name, pin["sha256"])
-        with zipfile.ZipFile(apk) as z:
-            data = z.read(pin["file"])
-        if hashlib.sha256(data).hexdigest() != pin["file_sha256"]:
-            raise BuildError("the shader list doesn't match versions.json")
-        seed.parent.mkdir(parents=True, exist_ok=True)
-        seed.write_bytes(data)
-    extra = json.loads((ROOT / "patches/shaders-europe.json").read_text(encoding="utf-8"))
-    full = STACK / "shader-seed" / extra["rows_sha256"][:12] / seed.name
-    full.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(seed, full)
-    db = sqlite3.connect(full)
-    for x in extra["shaders"]:      # each is one of Nimbus's with a few bytes changed
-        version, size, config, frame = db.execute("SELECT config_version, config_size, config, first_frame_used FROM pipeline_cache "
-                                                  "WHERE type = ? AND hash = ?", (x["type"], x["like"])).fetchone()
-        config = bytearray(config)
-        for at, value in x["bytes"].items():
-            config[int(at)] = value
-        db.execute("INSERT INTO pipeline_cache (type, hash, config_version, config_size, config, first_frame_used) VALUES (?, ?, ?, ?, ?, ?)",
-                   (x["type"], x["hash"], version, size, bytes(config), frame))
-    db.commit()
-    rows = db.execute("SELECT type, hash, config_version, config_size, config FROM pipeline_cache ORDER BY type, hash").fetchall()
-    db.close()
-    if hashlib.sha256(b"".join(b"%d %d %d %d " % row[:4] + row[4] for row in rows)).hexdigest() != extra["rows_sha256"]:
-        raise BuildError("the shader list doesn't match patches/shaders-europe.json")
-    return full
+def shader_seed() -> Path | None:
+    """The list of shaders the game was seen to use, so they are made while it loads and not in the middle of play. Optional:
+    without patches/shaders.db the renderer makes each one the first time it is needed."""
+    seed = ROOT / "patches/shaders.db"
+    return seed if seed.is_file() else None
 
 
 def package_android(modules: dict[str, Path], released: bool) -> Path:
@@ -607,14 +579,14 @@ def package_android(modules: dict[str, Path], released: bool) -> Path:
                     item.text = " ".join(extra_code(g))
             elif el.get("name") == "game_shader_seeds":
                 for item in el:
-                    item.text = sha256(seed)
+                    item.text = sha256(seed) if seed else ""
         strings.write(bundle / "res/values/strings.xml", encoding="utf-8", xml_declaration=True)
         (bundle / "assets").mkdir()
         places = {g["id"]: f"lib/arm64-v8a/lib{g['id']}.so" for g in GAMES}
         (bundle / "assets/game.json").write_text(game_json(places, modules, host_ver, rend_ver), encoding="utf-8")
-        for g in GAMES:
+        for g in GAMES if seed else ():
             (bundle / "assets/shaders" / g["id"]).mkdir(parents=True)
-            shutil.copy2(seed, bundle / "assets/shaders" / g["id"] / seed.name)
+            shutil.copy2(seed, bundle / "assets/shaders" / g["id"] / "initial_pipeline_cache.db")
         shutil.copy2(key, bundle / "signing.keystore")
         say("Building the part of the app that opens discs")
         with zipfile.ZipFile(rend_arc) as z:
