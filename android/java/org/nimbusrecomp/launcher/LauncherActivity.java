@@ -315,7 +315,7 @@ public class LauncherActivity extends Activity {
         showGame(game);
         stage.post(() -> (playBtn.isEnabled() ? playBtn : chooseDiscBtn).requestFocus());       // for controllers
         firstAccess();
-        if (state == null) playNow();
+        if (state == null) stage.post(this::playNow);      // after onResume, which would take a start from here for a game that is over
     }
 
     /** Asked for by another app: straight to the game when its disc is known. Afterwards back to that app. */
@@ -323,7 +323,10 @@ public class LauncherActivity extends Activity {
         String text = getIntent().getStringExtra("text");
         if (text != null) prefs.edit().putString("text", text).apply();
         refreshUi();
-        if (playAsked && playBtn.isEnabled()) startGame(false, null);
+        if (!playAsked) return;
+        if (busy || !hasWindowFocus()) {            // the linked disc is checked first, and a start needs the window
+            if (!isDestroyed()) stage.postDelayed(this::playNow, 50);
+        } else if (playBtn.isEnabled()) startGame(false, null);
         else playAsked = false;
     }
 
@@ -332,7 +335,7 @@ public class LauncherActivity extends Activity {
         setIntent(intent);
         playAsked = intent.getBooleanExtra("play", false);
         if (startedGame || busy) return;            // the last one is still closing
-        playNow();
+        stage.post(this::playNow);
     }
 
     private FrameLayout bannerBox;
