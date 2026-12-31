@@ -15,14 +15,36 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <sys/stat.h>
-static Sint64 SDLCALL nxf_size(void* u) { struct stat st; return fstat(fileno((FILE*)u), &st) == 0 ? (Sint64)st.st_size : -1; }
+#include <unistd.h>
+/* A document the user picked comes as /proc/self/fd/N. Opening that path opens the file again, which Android refuses an app that may not read all files (seen on Android 14), so
+ * then it is read through the descriptor the app was given. Each stream keeps its own place in it. */
+typedef struct { int fd; off_t at; } NxHeld;
+static int nxh_read(void* u, char* p, int n) { NxHeld* h = u; const ssize_t r = pread(h->fd, p, (size_t)n, h->at); if (r > 0) h->at += r; return (int)r; }
+static fpos_t nxh_seek(void* u, fpos_t o, int w) {
+    NxHeld* h = u; struct stat st; if (w == SEEK_CUR) o += h->at; else if (w == SEEK_END) { if (fstat(h->fd, &st) != 0) return -1; o += st.st_size; }
+    if (o < 0) return -1; return h->at = o;
+}
+static int nxh_close(void* u) { const int r = close(((NxHeld*)u)->fd); free(u); return r; }
+/* In bionic since Android 7; its stdio.h only shows it to builds with the BSD extensions, and this one is strict C. */
+extern FILE* funopen(const void*, int (*)(void*, char*, int), int (*)(void*, const char*, int), fpos_t (*)(void*, fpos_t, int), int (*)(void*));
+static FILE* nx_fopen(const char* path, const char* mode) {
+    FILE* f = fopen(path, mode); int fd; if (f || mode[0] != 'r' || sscanf(path, "/proc/self/fd/%d", &fd) != 1) return f;
+    NxHeld* h = calloc(1, sizeof *h); if (!h) return NULL;
+    if ((h->fd = dup(fd)) < 0) { free(h); return NULL; }
+    if (!(f = funopen(h, nxh_read, NULL, nxh_seek, nxh_close))) nxh_close(h);
+    return f;
+}
+static Sint64 SDLCALL nxf_size(void* u) {
+    struct stat st; if (fileno((FILE*)u) >= 0) return fstat(fileno((FILE*)u), &st) == 0 ? (Sint64)st.st_size : -1;
+    const off_t at = ftello((FILE*)u); if (at < 0 || fseeko((FILE*)u, 0, SEEK_END) != 0) return -1;
+    const off_t end = ftello((FILE*)u); return fseeko((FILE*)u, at, SEEK_SET) == 0 ? (Sint64)end : -1; }
 static Sint64 SDLCALL nxf_seek(void* u, Sint64 o, SDL_IOWhence w) { if (fseeko((FILE*)u, (off_t)o, w == SDL_IO_SEEK_SET ? SEEK_SET : w == SDL_IO_SEEK_CUR ? SEEK_CUR : SEEK_END) != 0) return -1; return (Sint64)ftello((FILE*)u); }
 static size_t SDLCALL nxf_read(void* u, void* p, size_t n, SDL_IOStatus* st) { size_t r = fread(p, 1, n, (FILE*)u); if (r < n) *st = ferror((FILE*)u) ? SDL_IO_STATUS_ERROR : SDL_IO_STATUS_EOF; return r; }
 static size_t SDLCALL nxf_write(void* u, const void* p, size_t n, SDL_IOStatus* st) { size_t r = fwrite(p, 1, n, (FILE*)u); if (r < n) *st = SDL_IO_STATUS_ERROR; return r; }
 static bool SDLCALL nxf_flush(void* u, SDL_IOStatus* st) { if (fflush((FILE*)u) != 0) { *st = SDL_IO_STATUS_ERROR; return false; } return true; }
 static bool SDLCALL nxf_close(void* u) { return fclose((FILE*)u) == 0; }
 static SDL_IOStream* nx_ioopen(const char* path, const char* mode) {
-    FILE* f = fopen(path, mode); if (!f) return NULL;
+    FILE* f = nx_fopen(path, mode); if (!f) return NULL;
     SDL_IOStreamInterface i; SDL_INIT_INTERFACE(&i); i.size = nxf_size; i.seek = nxf_seek; i.read = nxf_read; i.write = nxf_write; i.flush = nxf_flush; i.close = nxf_close;
     SDL_IOStream* io = SDL_OpenIO(&i, f); if (!io) fclose(f); return io;
 }

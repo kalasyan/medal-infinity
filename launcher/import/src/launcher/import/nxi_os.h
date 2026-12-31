@@ -48,7 +48,8 @@ static int nx_cpu_count(void) { SYSTEM_INFO si; GetSystemInfo(&si); return (int)
 #include <unistd.h>
 typedef int NxF;
 #define NXF_BAD (-1)
-static NxF nx_open_read(const char* path) { int fd = open(path, O_RDONLY | O_CLOEXEC);
+static NxF nx_open_read(const char* path) { int fd = open(path, O_RDONLY | O_CLOEXEC), held;
+    if (fd < 0 && sscanf(path, "/proc/self/fd/%d", &held) == 1) fd = dup(held);   /* a picked document that may not be opened again by its path: see zipx.inc */
 #ifdef POSIX_FADV_SEQUENTIAL
     if (fd >= 0) posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL);
 #endif

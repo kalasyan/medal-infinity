@@ -1,0 +1,70 @@
+--- a/src/gc_disc.cpp
++++ b/src/gc_disc.cpp
+@@ -9,6 +9,13 @@
+ 
+ #include "cpu_abi.h"
+ #include "text_pack.h"
++#include <algorithm>
++#include <cerrno>
++#include <cstdio>
++#ifndef _WIN32
++#include <sys/stat.h>
++#include <unistd.h>
++#endif
+ 
+ namespace tnrp {
+ namespace {
+@@ -27,22 +34,46 @@
+ 
+ } // namespace
+ 
++// The Android app hands over the player's disc as /proc/self/fd/N. Opening that path opens the file again, which Android
++// refuses an app that may not read all files (seen on Android 14). Then it is read through the descriptor itself.
++static bool read_held(const std::string& path, std::vector<uint8_t>& image) {
++#ifdef _WIN32
++    (void)path; (void)image;
++    return false;
++#else
++    int fd = -1;
++    struct stat st{};
++    if (std::sscanf(path.c_str(), "/proc/self/fd/%d", &fd) != 1 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return false;
++    image.resize(size_t(st.st_size));
++    for (size_t at = 0; at < image.size();) {
++        const ssize_t n = pread(fd, image.data() + at, std::min<size_t>(image.size() - at, size_t(1) << 26), off_t(at));
++        if (n < 0 && errno == EINTR) continue;
++        if (n <= 0) return false;
++        at += size_t(n);
++    }
++    return true;
++#endif
++}
++
+ bool Disc::load(const std::string& path, std::string& error) {
+     std::ifstream in(path, std::ios::binary | std::ios::ate);
+-    if (!in) {
++    const bool held = !in && read_held(path, image_);
++    if (!in && !held) {
+         error = "cannot open input: " + path;
+         return false;
+     }
+-    const std::streamoff size = in.tellg();
++    const std::streamoff size = held ? std::streamoff(image_.size()) : std::streamoff(in.tellg());
+     if (size < 0x500) {
+         error = "input is too small to be a GameCube disc or DOL";
+         return false;
+     }
+-    image_.resize(static_cast<size_t>(size));
+-    in.seekg(0);
+-    if (!in.read(reinterpret_cast<char*>(image_.data()), size)) {
+-        error = "short read on input: " + path;
+-        return false;
++    if (!held) {
++        image_.resize(static_cast<size_t>(size));
++        in.seekg(0);
++        if (!in.read(reinterpret_cast<char*>(image_.data()), size)) {
++            error = "short read on input: " + path;
++            return false;
++        }
+     }
+     // A GameCube disc carries the disc magic word at 0x1C (its six-byte id
+     // ends in the maker code, which is not always digits: Natsume's is "E9").
