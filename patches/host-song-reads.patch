@@ -1,0 +1,95 @@
+--- a/src/gc_host.cpp
++++ b/src/gc_host.cpp
+@@ -86,6 +86,7 @@
+ #include "console_clock.h"
+ #include "core_identity.h"
+ #include "si_report.h"
++#include "song_reads.h"
+ #include "replay_proof.h"
+ #include "session_rec.h"
+ #include "picture_hold.h"
+@@ -1010,6 +1011,7 @@
+     u64 movie_read_field = 0;    // most recent video field that read a movie file (.bik/.thp/.m2v/.sfd)
+     bool movie_read_seen = false;
+     std::vector<std::pair<u64, u64>> movie_ranges;
++    std::vector<std::pair<u64, u64>> song_ranges; // .hps files: read at the drive's own speed (song_reads.h)
+     kami::BinkTracker bink;      // filled when an HD movie pack is given
+     u64 idle_skipped = 0;        // guest cycles skipped by the idle-loop skip
+     double slept = 0;            // wall seconds spent pacing (sleeping)
+@@ -2014,6 +2016,12 @@
+         else
+             std::fprintf(stderr, "[di] read to unmapped mar=%08x len=%x\n", m.di_regs[5], m.di_regs[4]);
+         delay += m.di_regs[4] / 8;
++        for (const auto& sr : m.song_ranges) {
++            if (roff >= sr.first && roff < sr.second) {
++                delay += kami::song_read_cycles(rlen, kCpuHz);
++                break;
++            }
++        }
+         m.di_regs[5] += len;
+         m.di_regs[6] = 0;
+         break;
+@@ -5864,6 +5872,8 @@
+             if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+         if (ext == ".bik" || ext == ".thp" || ext == ".m2v" || ext == ".sfd")
+             m.movie_ranges.emplace_back(u64(f.offset), u64(f.offset) + u64(f.length));
++        else if (ext == ".hps")
++            m.song_ranges.emplace_back(u64(f.offset), u64(f.offset) + u64(f.length));
+     }
+     if (!m.disc.write_boot_info(m.ram, kRamSize, u32(m.aram.size()), error)) die(error.c_str());
+ 
+--- a/src/song_reads.h
++++ b/src/song_reads.h
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// How long the disc drive takes over a piece of a song (.hps, the HAL library's streamed music).
++//
++// Reads finish almost at once here, which keeps loading short, but the HAL library counts on the drive being slow when a song
++// starts. It hands the voices the song's header, with the flag that makes them go on to the next block, and then reads the
++// first block. When that is in, it sets the voices' addresses and starts them. The console's sound library copies a voice's new
++// values once every sound frame (5 ms), and if the header and the addresses come in the same frame it copies the addresses and
++// drops the rest. The voices then play the first block without the flag and stop at its end, two seconds into the song.
++#pragma once
++
++#include <cstdint>
++
++namespace kami {
++
++inline constexpr uint64_t kDriveBytesPerSecond = 3000000; // the console's drive reads 2 to 3.1 MB/s
++
++inline constexpr uint64_t song_read_cycles(uint64_t bytes, uint64_t cpu_hz) { return bytes * cpu_hz / kDriveBytesPerSecond; }
++
++} // namespace kami
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -8,6 +8,10 @@
+ target_link_libraries(test_disc_table PRIVATE kami_disc)
+ add_test(NAME disc_table COMMAND test_disc_table)
+ 
++add_executable(test_song_reads song_reads.cpp)
++target_include_directories(test_song_reads PRIVATE ../src)
++add_test(NAME song_reads COMMAND test_song_reads)
++
+ add_executable(test_retrace_wait retrace_wait.cpp)
+ target_include_directories(test_retrace_wait PRIVATE ../src)
+ add_test(NAME retrace_wait COMMAND test_retrace_wait)
+--- a/tests/song_reads.cpp
++++ b/tests/song_reads.cpp
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// The first block of a song has to take longer to read than a sound frame, and every block less than it takes to play.
++#include <cstdio>
++
++#include "../src/song_reads.h"
++
++int main() {
++    constexpr uint64_t hz = 486000000ull, frame = hz / 200;
++    uint64_t block = 0;
++    for (int i = 0; i < 4; ++i) block += kami::song_read_cycles(0x4000, hz); // a block is read in four pieces
++    if (block < 3 * frame) return std::puts("a block is read within three sound frames"), 1;
++    const uint64_t plays = 0x8000ull * 2 / 16 * 14 * hz / 48000;             // half of it per channel, ADPCM, at the fastest rate
++    if (block * 10 > plays) return std::puts("a block takes too long to read"), 1;
++    if (kami::song_read_cycles(0, hz) != 0) return std::puts("nothing to read takes time"), 1;
++    std::puts("song_reads: ok");
++    return 0;
++}
