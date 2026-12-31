@@ -1,12 +1,12 @@
 {
-  "title": "Medabots Infinity",
-  "slug": "medabots-infinity-gm6ee9",
-  "version": "0.1.2",
+  "title": "Medal Infinity",
+  "slug": "medal-infinity",
+  "version": "0.1.3",
   "android_package": "com.kalasyan.medabotsinfinity",
   "games": [
     {
       "id": "GM6EE9",
-      "title": "Medabots Infinity",
+      "title": "Medal Infinity",
       "console": "gc",
       "main_dol_sha256": "6945911b85ffc3d7df025f99d10646024c3a3a830ae65f7f97d0c3ee5bcc0b25",
       "target_fps": 0,

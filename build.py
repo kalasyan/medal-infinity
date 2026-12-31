@@ -581,7 +581,9 @@ def package_android(modules: dict[str, Path], released: bool) -> Path:
                 for item in el:
                     item.text = sha256(seed) if seed else ""
         strings.write(bundle / "res/values/strings.xml", encoding="utf-8", xml_declaration=True)
-        (bundle / "assets").mkdir()
+        (bundle / "assets/licenses").mkdir(parents=True)
+        for p in (ROOT / "LICENSE", ROOT / "PROVENANCE.md", *sorted((ROOT / "LICENSES").iterdir())):
+            shutil.copy2(p, bundle / "assets/licenses" / p.name)
         places = {g["id"]: f"lib/arm64-v8a/lib{g['id']}.so" for g in GAMES}
         (bundle / "assets/game.json").write_text(game_json(places, modules, host_ver, rend_ver), encoding="utf-8")
         (bundle / "assets/text").mkdir()

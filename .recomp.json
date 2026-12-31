@@ -7,8 +7,8 @@
     "region": "USA",
     "serial": "GM6EE9"
   },
-  "project": "medabots-infinity",
-  "status": "planned",
+  "project": "medal-infinity",
+  "status": "playable",
   "targets": [
     "Linux",
     "Windows",

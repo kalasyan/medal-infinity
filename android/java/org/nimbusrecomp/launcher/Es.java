@@ -2,6 +2,9 @@
 package org.nimbusrecomp.launcher;
 
 import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The app's own screens in Spanish. They follow the language chosen for the game's text. */
 final class Es {
@@ -9,6 +12,19 @@ final class Es {
     static volatile boolean on;
     private static final HashMap<String, String> MAP = new HashMap<>();
     static String t(String s) { return on ? MAP.getOrDefault(s, s) : s; }
+    /** A message of the native code, whose names and numbers are already in it. */
+    static String said(String s) {
+        if (!on || MAP.containsKey(s)) return t(s);
+        for (Map.Entry<String, String> e : MAP.entrySet()) {
+            if (!e.getKey().contains("%s")) continue;
+            Matcher m = Pattern.compile(Pattern.quote(e.getKey()).replace("%s", "\\E(.*)\\Q")).matcher(s);
+            if (!m.matches()) continue;
+            String r = e.getValue();
+            for (int i = 1; i <= m.groupCount(); i++) r = r.replaceFirst("%s", Matcher.quoteReplacement(m.group(i)));
+            return r;
+        }
+        return s;
+    }
     static {
         String[] all = {
             "Guide / Home", "Guía / Inicio",
@@ -17,7 +33,7 @@ final class Es {
             "Right stick (R3)", "Stick derecho (R3)",
             "Share / Capture", "Compartir / Captura",
             "Back + Start only", "Solo Atrás + Start",
-            "Your own disc as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR.", "Tu propio disco en ISO, GCM, NKit, RVZ, WIA, CISO o GCZ, o dentro de un ZIP, 7z o RAR.",
+            "Your own disc of Medabots Infinity (USA, GM6EE9) as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR.", "Tu propio disco de Medabots Infinity (EE. UU., GM6EE9) en ISO, GCM, NKit, RVZ, WIA, CISO o GCZ, o dentro de un ZIP, 7z o RAR.",
             "Choose Disc…", "Elegir disco…",
             "Find My Files", "Buscar archivos",
             "HD Packs…", "Packs HD…",
@@ -154,6 +170,22 @@ final class Es {
             "There are no saves of ", "No hay partidas de ",
             " in that folder. Choose the folder that was copied out.", " en esa carpeta. Elige la carpeta que copiaste.",
             "Not enough space for this ZIP.", "No hay espacio para este ZIP.",
+            "It can't be written: there isn't enough free space, or the folder is read-only.", "No se puede escribir: falta espacio libre o la carpeta es de solo lectura.",
+            "Missing RAR volume: %s (keep all .rar / .r00 / .partN.rar files in the same folder)", "Falta una parte del RAR: %s (deja todos los archivos .rar / .r00 / .partN.rar en la misma carpeta)",
+            "The ZIP is cut off or damaged.", "El ZIP está cortado o dañado.",
+            "The disc is cut off. Check your dump.", "El disco está cortado. Revisa tu copia.",
+            "The disc is incomplete (%s of %s MB). Use a complete copy.", "El disco está incompleto (%s de %s MB). Usa una copia completa.",
+            "The file can't be read.", "No se puede leer el archivo.",
+            "The pack is larger than 16 GB.", "El pack ocupa más de 16 GB.",
+            "The unpacked disc can't be put in its place.", "No se puede guardar el disco descomprimido.",
+            "There are no files in this archive.", "No hay archivos dentro.",
+            "There is no GameCube disc for this program in it. It needs %s.", "Dentro no hay ningún disco de GameCube para esta app. Necesita %s.",
+            "There is no disc image in this archive.", "Dentro no hay ninguna imagen de disco.",
+            "This is another edition of %s than the one this program was made from.", "Es otra edición de %s, distinta de la que usa esta app.",
+            "This is disc %s. This program needs %s.", "Este es el disco %s. Esta app necesita %s.",
+            "This isn't a GameCube disc or an archive with one.", "No es un disco de GameCube ni un archivo con uno dentro.",
+            "This isn't a GameCube disc, or it is damaged.", "No es un disco de GameCube, o está dañado.",
+            "This isn't a GameCube disc.", "No es un disco de GameCube.",
         };
         for (int i = 0; i < all.length; i += 2) MAP.put(all[i], all[i + 1]);
     }

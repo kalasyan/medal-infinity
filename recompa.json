@@ -1,0 +1,28 @@
+{
+  "$schema": "https://recompa.app/schema/recompa.json",
+  "format": 1,
+  "name": "Medal Infinity",
+  "game": "Medabots Infinity",
+  "original_platform": "gamecube",
+  "type": "recomp",
+  "upstream": "https://github.com/thebabyhippo303/Bionicle-GC-Recomp",
+  "license": "GPL-3.0-only",
+  "description": "Native recompilation of the GameCube game Medabots Infinity, playable in English or in Spanish. Needs your own USA disc (GM6EE9).",
+  "genres": [
+    "action",
+    "adventure"
+  ],
+  "dual_screen": false,
+  "asset_pattern": "(?i)\\.apk$",
+  "assets": [
+    {
+      "id": "disc",
+      "label": "Medabots Infinity USA disc (GameCube, GM6EE9)",
+      "accepted": [],
+      "delivery": {
+        "mode": "in_app_picker"
+      },
+      "instructions_md": "You need a dump of your own **USA** disc (code `GM6EE9`), as `.iso`, `.gcm`, `.nkit.iso`, `.rvz`, `.wia`, `.ciso`, `.gcz`, `.zip`, `.7z` or `.rar`. Open the app, tap **Choose Disc…** and pick it: the app checks that it's the right version."
+    }
+  ]
+}

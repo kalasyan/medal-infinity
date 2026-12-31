@@ -63,7 +63,7 @@ public class LauncherActivity extends Activity {
 
     private boolean busy = false;
     private boolean startedGame = false;
-    private boolean playAsked;                      // another app (the Medabots pack) wants the game and not this screen
+    private boolean playAsked;                      // another app wants the game and not this screen
     private int internalScale = 2;
     private boolean vsyncOn = false;
     private boolean hudOn = true;
@@ -175,7 +175,7 @@ public class LauncherActivity extends Activity {
         hero.addView(bannerBox, bLp);
         this.bannerBox = bannerBox;
 
-        descView = label(Es.t("Your own disc as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR."),
+        descView = label(Es.t("Your own disc of Medabots Infinity (USA, GM6EE9) as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR."),
                 12f, ObservatoryViews.SUB, false);
         descView.setPadding(0, 0, 0, dp(8));
         hero.addView(descView);

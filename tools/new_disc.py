@@ -91,7 +91,7 @@ def main():
     if a.set:
         port = json.loads((ROOT / "game.json").read_text())
         port["games"][0].update(id=game, main_dol_sha256=hashlib.sha256(dol).hexdigest())
-        port["slug"] = f"medabots-infinity-{game.lower()}"
+        port["slug"] = "medal-infinity"
         (ROOT / "game.json").write_text(json.dumps(port, indent=2) + "\n")
         prof = json.loads((ROOT / "lift/profile.json").read_text())
         prof["id"] = game

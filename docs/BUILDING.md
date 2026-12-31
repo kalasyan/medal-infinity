@@ -29,7 +29,7 @@ python3 build.py package --disc GAME.iso --platform android --as-released
 
 The finished program goes to `dist/`. The first build translates the whole game, which takes several minutes.
 
-`--as-released` uses the exact versions in `versions.json`. Without it the newest ones are used, and `patches/host-pal.patch`
+`--as-released` uses the exact versions in `versions.json`. Without it the newest ones are used, and the patches in `patches/`
 may not fit a newer host.
 
 The Android app is signed with a key made on your computer, in `work/android-signing/`. An app signed with one key
@@ -44,3 +44,12 @@ python3 build.py check
 
 This looks for files without a license, passwords and keys, personal details such as home folder paths, and anything
 that came from the game. Never publish `work/`: it holds code generated from your disc.
+
+## Publishing a release
+
+Attach `recompa.json` to every GitHub release, next to the `.apk`. [Recompa](https://recompa.app/sdk/) reads the app's description
+and the disc it needs from there. After changing the file, check it:
+
+```sh
+pipx run check-jsonschema --schemafile https://recompa.app/schema/recompa.json recompa.json
+```

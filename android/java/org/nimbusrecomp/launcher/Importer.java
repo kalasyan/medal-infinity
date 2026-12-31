@@ -67,20 +67,20 @@ final class Importer {
     static int game(Source s, String[] ids, String[] dols) throws Refused {
         byte[] err = new byte[300];
         int g = game0(utf(s.path), utf(ids), utf(dols), err);
-        if (g < 0) throw new Refused(str(err));
+        if (g < 0) throw new Refused(Es.said(str(err)));
         return g;
     }
     /** Unpacks the disc into dir as CODE.iso and returns the game it is of. */
     static int disc(Source s, String[] ids, String[] dols, int prefer, File dir) throws Refused {
         byte[] err = new byte[300];
         int g = disc0(utf(s.path), utf(ids), utf(dols), prefer, utf(dir.getPath()), err);
-        if (g < 0) throw new Refused(str(err));
+        if (g < 0) throw new Refused(Es.said(str(err)));
         return g;
     }
     /** Unpacks a whole archive into dir and returns the pack's own folder in it. */
     static File pack(Source s, File dir) throws Refused {
         byte[] err = new byte[300], root = new byte[4096];
-        if (!pack0(utf(s.path), utf(dir.getPath()), 250, root, err)) throw new Refused(str(err));
+        if (!pack0(utf(s.path), utf(dir.getPath()), 250, root, err)) throw new Refused(Es.said(str(err)));
         return new File(str(root));
     }
 
