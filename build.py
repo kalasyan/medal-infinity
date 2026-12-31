@@ -598,13 +598,23 @@ def package_android(modules: dict[str, Path], released: bool) -> Path:
         sdl = unpack(download(pin["url"], STACK / f"SDL3-{pin['version']}.tar.gz", pin["sha256"]), STACK / f"SDL3-{pin['version']}")
         (bundle / "extra_libs").mkdir()
         run(["bash", ROOT / "launcher/android/build_import.sh", find_ndk(), sdl / "include", Path(tmp) / "libSDL3.so", bundle / "extra_libs/libtnrp_import.so"])
+        run(["bash", ROOT / "launcher/android/build_vk_state.sh", find_ndk(), bundle / "extra_libs/libvkfixn.so"])
         tgz = Path(tmp) / "bundle.tar.gz"
         with tarfile.open(tgz, "w:gz") as t:
             for p in sorted(bundle.iterdir()):
                 t.add(p, p.name)
+        fixed = Path(tmp) / rend_arc.name            # the renderer opens Vulkan through launcher/android/vk_state.cpp; nothing else in it changes
+        with zipfile.ZipFile(rend_arc) as z, zipfile.ZipFile(fixed, "w", zipfile.ZIP_DEFLATED) as out:
+            for i in z.infolist():
+                data = z.read(i)
+                if i.filename.endswith("/libsagas_live_graphics.so"):
+                    if data.count(b"\0libvulkan.so\0") != 1:
+                        raise BuildError("the renderer doesn't name libvulkan.so the way it did in v0.1.21")
+                    data = data.replace(b"\0libvulkan.so\0", b"\0libvkfixn.so\0")
+                out.writestr(i, data)
         say("Building the .apk")
         tool("android_build.py", {
-            "work_dir": str(Path(tmp) / "apk"), "pid_file": str(Path(tmp) / "pid"), "bundle_tgz": str(tgz), "eop_zip": str(rend_arc),
+            "work_dir": str(Path(tmp) / "apk"), "pid_file": str(Path(tmp) / "pid"), "bundle_tgz": str(tgz), "eop_zip": str(fixed),
             "kami_tgz": str(host_arc), "kami_commit": host_commit, "kami_cache_dir": str(WORK / "host/android"),
             "cores": {Path(places[k]).name: str(m) for k, m in modules.items()}, "app_package": PORT["android_package"], "ks_alias": "port",
             "ks_pass": password, "output_apk": str(final)}, "@RC_ADONE|")
