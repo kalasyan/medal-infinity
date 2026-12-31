@@ -74,15 +74,16 @@ diff -urN a/src/gc_host.cpp b/src/gc_host.cpp
 diff -urN a/src/text_pack.h b/src/text_pack.h
 --- a/src/text_pack.h	1970-01-01 00:00:00.000000000 +0000
 +++ b/src/text_pack.h	2026-12-31 00:24:38.829109702 +0000
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,342 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// A translation, laid over the disc image in memory: the player's file is never written to.
 +//
 +// The pack (tools/text_pack.py makes it) has the new messages, and for each of the program's fonts how to put together the
 +// letters it lacks out of its own. Messages the pack doesn't have stay as they are on the disc. Nothing is changed unless
 +// all of it fits this disc. All numbers are big-endian, like the game's:
-+//   "MTXP0001"
++//   "MTXP0002"
 +//   u16 files;  each: u8 n, name[n], u16 messages; each: u16 index, u16 length, u16 text[length]
++//   u8 tables;  the same inside the program: u32 guest address, u32 room, u32 FNV-1a of the room's bytes, u16 messages; ...
 +//   u8 fonts;   each: u32 guest address, u32 packed size, u32 size, u32 FNV-1a of the packed bytes, u8 letters;
 +//               each letter: u16 code, u16 the code it takes the place of, u8 width, u8 steps; each step:
 +//                 u8 0, u16 source code, i8 sx, sy, w, h, dx, dy, dh, u8 flip (1 left-right, 2 upside down)
@@ -210,7 +211,7 @@ diff -urN a/src/text_pack.h b/src/text_pack.h
 +    bool load(const std::string& path, std::string& error) {
 +        std::ifstream f(path, std::ios::binary);
 +        data_.assign(std::istreambuf_iterator<char>(f), {});
-+        if (data_.size() < 8 || std::memcmp(data_.data(), "MTXP0001", 8) != 0) { error = "not a text pack: " + path; return false; }
++        if (data_.size() < 8 || std::memcmp(data_.data(), "MTXP0002", 8) != 0) { error = "not a text pack: " + path; return false; }
 +        return true;
 +    }
 +
@@ -224,7 +225,9 @@ diff -urN a/src/text_pack.h b/src/text_pack.h
 +            for (unsigned files = u16(); files--;) {
 +                const std::string name = text(u8());
 +                const size_t entry = find(image, name);
-+                Bytes file = messages(image, entry);
++                const size_t from = tp_be32(&image[entry + 4]), length = tp_be32(&image[entry + 8]);
++                if (from + length > image.size()) throw std::runtime_error("a message file is outside the disc");
++                Bytes file = messages(image.data() + from, length);
 +                tail.resize((tail.size() + 31) & ~size_t(31));
 +                Bytes place;
 +                if (end + tail.size() + file.size() > 0x7FFFFFFFu) throw std::runtime_error("the disc has no room");
@@ -233,13 +236,16 @@ diff -urN a/src/text_pack.h b/src/text_pack.h
 +                patches.push_back({entry + 4, place});
 +                tail.insert(tail.end(), file.begin(), file.end());
 +            }
++            for (unsigned tables = u8(); tables--;) {
++                const uint32_t guest = u32(), room = u32(), sum = u32();
++                const size_t where = place_of(image, data_at, guest, room, sum, "the program's messages");
++                Bytes table = messages(image.data() + where, room);
++                if (table.size() > room) throw std::runtime_error("the program's messages don't fit in their place");
++                patches.push_back({where, table});
++            }
 +            for (unsigned fonts = u8(); fonts--;) {
 +                const uint32_t guest = u32(), packed = u32(), size = u32(), sum = u32();
-+                const size_t where = data_at(guest);
-+                if (!where || where + packed > image.size()) throw std::runtime_error("a font isn't where it should be");
-+                uint32_t h = 2166136261u;
-+                for (size_t i = 0; i < packed; ++i) h = (h ^ image[where + i]) * 16777619u;
-+                if (h != sum) throw std::runtime_error("a font isn't the one the pack is for");
++                const size_t where = place_of(image, data_at, guest, packed, sum, "a font");
 +                Bytes raw = unpack_le(image.data() + where, packed);
 +                if (raw.size() != size) throw std::runtime_error("a font has another size");
 +                Bytes out = pack_le(letters(raw));
@@ -279,6 +285,17 @@ diff -urN a/src/text_pack.h b/src/text_pack.h
 +        });
 +    }
 +
++    // Where something of the program is in the image, once it was found to be what the pack is for.
++    static size_t place_of(const Bytes& image, const std::function<size_t(uint32_t)>& data_at, uint32_t guest, size_t size,
++                           uint32_t sum, const std::string& what) {
++        const size_t where = data_at(guest);
++        if (!where || where + size > image.size()) throw std::runtime_error(what + ": not where it should be");
++        uint32_t h = 2166136261u;
++        for (size_t i = 0; i < size; ++i) h = (h ^ image[where + i]) * 16777619u;
++        if (h != sum) throw std::runtime_error(what + ": not what the pack is for");
++        return where;
++    }
++
 +    // Where the file's entry of the disc's table is in the image.
 +    static size_t find(const Bytes& image, const std::string& name) {
 +        const size_t fst = tp_be32(&image.at(0x424)), size = tp_be32(&image.at(0x428));
@@ -300,11 +317,9 @@ diff -urN a/src/text_pack.h b/src/text_pack.h
 +        throw std::runtime_error("the disc has no " + name);
 +    }
 +
-+    // The file with the pack's messages in place of its own.
-+    Bytes messages(const Bytes& image, size_t entry) {
-+        const size_t at = tp_be32(&image[entry + 4]), size = tp_be32(&image[entry + 8]);
-+        if (size < 4 || at + size > image.size()) throw std::runtime_error("a message file is outside the disc");
-+        const uint8_t* f = image.data() + at;
++    // A message file, or a table like one, with the pack's messages in place of its own.
++    Bytes messages(const uint8_t* f, size_t size) {
++        if (size < 4) throw std::runtime_error("a message file is damaged");
 +        const size_t count = tp_be32(f);
 +        if (4 + 4 * uint64_t(count) > size) throw std::runtime_error("a message file is damaged");
 +        std::map<unsigned, std::pair<const uint8_t*, size_t>> fresh;

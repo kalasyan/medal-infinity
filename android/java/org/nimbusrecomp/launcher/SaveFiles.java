@@ -30,11 +30,11 @@ final class SaveFiles {
     /** Copies the saves of a game into a new folder below `tree`. Returns that folder's name. */
     static String copyOut(Context c, Uri tree, String game, String title) throws IOException {
         File[] all = Paths.saves(c, game).listFiles((d, n) -> mine(n, game));
-        if (all == null || all.length == 0) throw new Importer.Refused("There are no saves of this game yet.");
+        if (all == null || all.length == 0) throw new Importer.Refused(Es.t("There are no saves of this game yet."));
         ContentResolver r = c.getContentResolver();
         String name = title.replaceAll("[^\\p{L}\\p{N} .,'&()-]", "").trim() + " saves " + now();
         Uri folder = DocumentsContract.createDocument(r, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), Document.MIME_TYPE_DIR, name);
-        if (folder == null) throw new Importer.Refused("That folder can't be written to. Choose another one.");
+        if (folder == null) throw new Importer.Refused(Es.t("That folder can't be written to. Choose another one."));
         for (File f : all) {
             Uri to = DocumentsContract.createDocument(r, folder, "application/octet-stream", f.getName());
             if (to == null) throw new IOException();
@@ -72,7 +72,7 @@ final class SaveFiles {
                     ++count;
                 }
             }
-            if (count == 0) throw new Importer.Refused("There are no saves of " + game + " in that folder. Choose the folder that was copied out.");
+            if (count == 0) throw new Importer.Refused(Es.t("There are no saves of ") + game + Es.t(" in that folder. Choose the folder that was copied out."));
             File before = new File(Paths.saves(c, game + " before " + now()).getPath());
             for (File f : fresh.listFiles()) {
                 File at = new File(home, f.getName());

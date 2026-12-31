@@ -83,6 +83,7 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Es.on = Paths.text(this).equals("es");
         if (state != null) {
             waitingFor = state.getParcelable("waitingFor");
             waitingIsPack = state.getBoolean("waitingIsPack");
@@ -174,7 +175,7 @@ public class LauncherActivity extends Activity {
         hero.addView(bannerBox, bLp);
         this.bannerBox = bannerBox;
 
-        descView = label("Your own disc as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR.",
+        descView = label(Es.t("Your own disc as ISO, GCM, NKit, RVZ, WIA, CISO or GCZ, or in a ZIP, 7z or RAR."),
                 12f, ObservatoryViews.SUB, false);
         descView.setPadding(0, 0, 0, dp(8));
         hero.addView(descView);
@@ -189,16 +190,16 @@ public class LauncherActivity extends Activity {
 
         LinearLayout fileBtns = row(dp(8));
         fileBtns.setPadding(0, dp(8), 0, dp(10));
-        chooseDiscBtn = actionButton("Choose Disc…", false, v -> { if (importing) Importer.cancel(); else pickDocument(PICK_DISC); });
-        findBtn = actionButton("Find My Files", false, v -> askFind());
-        packBtn = actionButton("HD Packs…", false, v -> choosePack());
+        chooseDiscBtn = actionButton(Es.t("Choose Disc…"), false, v -> { if (importing) Importer.cancel(); else pickDocument(PICK_DISC); });
+        findBtn = actionButton(Es.t("Find My Files"), false, v -> askFind());
+        packBtn = actionButton(Es.t("HD Packs…"), false, v -> choosePack());
         fileBtns.addView(chooseDiscBtn, weighted());
         fileBtns.addView(findBtn, weighted());
         fileBtns.addView(packBtn, weighted());
         hero.addView(fileBtns);
 
         // Display & Renderer quick-sync row (writes straight to Eye of Providence settings.ini / performance.ini)
-        TextView dispHdr = label("RENDERER & DISPLAY", 11f, ObservatoryViews.GOLD, true);
+        TextView dispHdr = label(Es.t("RENDERER & DISPLAY"), 11f, ObservatoryViews.GOLD, true);
         dispHdr.setLetterSpacing(0.11f);
         hero.addView(dispHdr);
 
@@ -217,19 +218,19 @@ public class LauncherActivity extends Activity {
         hero.addView(scaleRow);
 
         LinearLayout togRow = row(dp(8));
-        vsyncBtn = pillButton("VSync: Off", v -> {
+        vsyncBtn = pillButton(Es.t("VSync: Off"), v -> {
             vsyncOn = !vsyncOn;
             writeEopSetting("vsync", vsyncOn ? 1 : 0);
             refreshUi();
         });
-        hudBtn = pillButton("Perf HUD: On", v -> {
+        hudBtn = pillButton(Es.t("Perf HUD: On"), v -> {
             hudOn = !hudOn;
             writeHud();
             refreshUi();
         });
         textBtn = pillButton("", v -> {
             prefs.edit().putString("text", Paths.text(this).equals("es") ? "en" : "es").apply();
-            refreshUi();
+            recreate();                             // this screen speaks the same language
         });
         togRow.addView(textBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
         togRow.addView(vsyncBtn, weighted());
@@ -250,36 +251,36 @@ public class LauncherActivity extends Activity {
         LinearLayout launchCard = glassCard();
         LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f);
 
-        TextView launchHdr = label("LAUNCH & MULTIPLAYER", 11f, ObservatoryViews.GOLD, true);
+        TextView launchHdr = label(Es.t("LAUNCH & MULTIPLAYER"), 11f, ObservatoryViews.GOLD, true);
         launchHdr.setLetterSpacing(0.12f);
         launchCard.addView(launchHdr);
 
-        playBtn = actionButton("▶   PLAY", true, v -> startGame(false, null));
+        playBtn = actionButton(Es.t("▶   PLAY"), true, v -> startGame(false, null));
         playBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         pLp.topMargin = dp(10);
         pLp.bottomMargin = dp(8);
         launchCard.addView(playBtn, pLp);
 
-        local2Btn = actionButton("LOCAL 2 PLAYERS", false, v -> startGame(true, null));
+        local2Btn = actionButton(Es.t("LOCAL 2 PLAYERS"), false, v -> startGame(true, null));
         LinearLayout.LayoutParams l2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         l2Lp.bottomMargin = dp(12);
         launchCard.addView(local2Btn, l2Lp);
 
-        TextView lanHdr = label("TWO DEVICES, ONE NETWORK (PHONE AND PC)", 10.5f, ObservatoryViews.GOLD, true);
+        TextView lanHdr = label(Es.t("TWO DEVICES, ONE NETWORK (PHONE AND PC)"), 10.5f, ObservatoryViews.GOLD, true);
         lanHdr.setLetterSpacing(0.10f);
         launchCard.addView(lanHdr);
 
         LinearLayout lanBtns = row(dp(8));
         lanBtns.setPadding(0, dp(6), 0, dp(8));
-        lanHostBtn = actionButton("HOST ON LAN", false, v -> startGame(false, "host"));
-        lanJoinBtn = actionButton("JOIN ON LAN", false, v -> startGame(false, "join"));
+        lanHostBtn = actionButton(Es.t("HOST ON LAN"), false, v -> startGame(false, "host"));
+        lanJoinBtn = actionButton(Es.t("JOIN ON LAN"), false, v -> startGame(false, "join"));
         lanBtns.addView(lanHostBtn, weighted());
         lanBtns.addView(lanJoinBtn, weighted());
         launchCard.addView(lanBtns);
 
         hostIpField = new EditText(this);
-        hostIpField.setHint("Host IPv4 (blank = auto-discover)");
+        hostIpField.setHint(Es.t("Host IPv4 (blank = auto-discover)"));
         hostIpField.setSingleLine(true);
         hostIpField.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         hostIpField.setTextColor(ObservatoryViews.IVORY);
@@ -296,15 +297,15 @@ public class LauncherActivity extends Activity {
         launchCard.addView(hostIpField, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        footerNote = label("Back + Start opens the menu in the game.",
+        footerNote = label(Es.t("Back + Start opens the menu in the game."),
                 11.5f, ObservatoryViews.SUB, false);
         footerNote.setPadding(0, dp(12), 0, 0);
         launchCard.addView(footerNote);
 
         LinearLayout more = row(dp(8));
         more.setPadding(0, dp(10), 0, 0);
-        more.addView(pillButton("Saves…", v -> chooseSaves()), weighted());
-        more.addView(pillButton("Controls & About", v -> about()), weighted());
+        more.addView(pillButton(Es.t("Saves…"), v -> chooseSaves()), weighted());
+        more.addView(pillButton(Es.t("Controls & About"), v -> about()), weighted());
         launchCard.addView(more);
 
         columns.addView(launchCard, rightLp);
@@ -425,7 +426,7 @@ public class LauncherActivity extends Activity {
         if (isDestroyed() || !startedGame) return;
         if (gameRunning() && waited < 300) {        // half a minute at most
             busy = true;
-            footerNote.setText("The game is closing…");
+            footerNote.setText(Es.t("The game is closing…"));
             refreshUi();
             footerNote.postDelayed(() -> afterGame(waited + 1), 100);
             return;
@@ -443,7 +444,7 @@ public class LauncherActivity extends Activity {
         readEopSettings();                          // the game's menu may have changed them
         refreshUi();
         if (!how.equals("Game closed."))
-            new AlertDialog.Builder(this).setTitle("How the game ended").setMessage(how + "\n\nYour saves are kept.")
+            new AlertDialog.Builder(this).setTitle(Es.t("How the game ended")).setMessage(how + Es.t("\n\nYour saves are kept."))
                     .setPositiveButton(android.R.string.ok, null).show();
     }
 
@@ -465,16 +466,16 @@ public class LauncherActivity extends Activity {
         try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName()))); }
         catch (Exception e) {
             try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
-            catch (Exception none) { footerNote.setText("This device has no switch for All files access."); }
+            catch (Exception none) { footerNote.setText(Es.t("This device has no switch for All files access.")); }
         }
     }
 
     private void askAccess(Runnable before) {
-        new AlertDialog.Builder(this).setTitle("Allow access to your files")
-                .setMessage("This app can find your own discs and HD packs in Downloads and other folders. Android asks you to allow \"All files access\" once."
-                        + " Your files are only read, and nothing is uploaded.")
-                .setPositiveButton("Open settings", (d, w) -> { before.run(); openAccess(); })
-                .setNegativeButton("Not now", null).show();
+        new AlertDialog.Builder(this).setTitle(Es.t("Allow access to your files"))
+                .setMessage(Es.t("This app can find your own discs and HD packs in Downloads and other folders. Android asks you to allow \"All files access\" once.")
+                        + Es.t(" Your files are only read, and nothing is uploaded."))
+                .setPositiveButton(Es.t("Open settings"), (d, w) -> { before.run(); openAccess(); })
+                .setNegativeButton(Es.t("Not now"), null).show();
     }
 
     private void firstAccess() {
@@ -491,7 +492,7 @@ public class LauncherActivity extends Activity {
         waitingFor = null;
         findAfterAccess = false;
         if (!filesAllowed()) {
-            footerNote.setText(find ? "Find My Files needs All files access." : "The other parts of this RAR can only be read with All files access.");
+            footerNote.setText(find ? Es.t("Find My Files needs All files access.") : Es.t("The other parts of this RAR can only be read with All files access."));
             return;
         }
         if (find) findFiles();
@@ -562,7 +563,7 @@ public class LauncherActivity extends Activity {
 
     void takeFound(List<Importer.Found> wanted) {
         final int before = game;
-        inBackground("Taking in what was found…", true, () -> {
+        inBackground(Es.t("Taking in what was found…"), true, () -> {
             int good = 0;
             List<String> bad = new ArrayList<>();
             for (Importer.Found f : wanted) {
@@ -581,10 +582,10 @@ public class LauncherActivity extends Activity {
                     ++good;
                 } catch (Importer.Refused | TexturePack.Invalid e) {
                     bad.add(f.file.getName() + ": " + e.getMessage());
-                    if ("Stopped.".equals(e.getMessage())) break;
+                    if (Es.t("Stopped.").equals(e.getMessage())) break;
                 } catch (java.io.IOException e) {
                     android.util.Log.w("tnrp", f.file + ": " + e);
-                    bad.add(f.file.getName() + ": it can't be read, or there isn't enough free space.");
+                    bad.add(f.file.getName() + Es.t(": it can't be read, or there isn't enough free space."));
                 }
             }
             final String note = good + " of " + wanted.size() + " linked." + (bad.isEmpty() ? "" : " " + String.join(" ", bad));
@@ -607,17 +608,17 @@ public class LauncherActivity extends Activity {
         boolean coreOk = Paths.core(this, gameId).isFile();
         boolean discOk = !prefs.getString("disc." + gameId, "").isEmpty()
                 && gameId.equals(prefs.getString("disc_ok." + gameId, ""));
-        discStatus.setText(discOk ? "✓  Disc: " + gameId + " checked" : "•  Disc: none yet");
+        discStatus.setText(discOk ? Es.t("✓  Disc: ") + gameId + Es.t(" checked") : Es.t("•  Disc: none yet"));
         discStatus.setTextColor(discOk ? ObservatoryViews.MINT : ObservatoryViews.GOLD_BRIGHT);
         coreStatus.setText(coreOk
-                ? "✓  Core & Stack: lib" + gameId + ".so  ·  Kami " + kamiVersion + "  ·  EoP " + eopVersion
-                : "✗  Bundled arm64 core missing");
+                ? Es.t("✓  Core & Stack: lib") + gameId + ".so  ·  Kami " + kamiVersion + "  ·  EoP " + eopVersion
+                : Es.t("✗  Bundled arm64 core missing"));
         coreStatus.setTextColor(coreOk ? ObservatoryViews.MINT : ObservatoryViews.CORAL);
 
         int textures = linkedPack() == null ? 0 : prefs.getInt("textureCount." + gameId, 0);
         int movies = linkedMovies() == null ? 0 : prefs.getInt("movieCount." + gameId, 0);
-        packStatus.setText(textures + movies == 0 ? "•  HD packs: none"
-                : "✓  HD: " + (textures > 0 ? textures + " textures" : "") + (textures > 0 && movies > 0 ? ", " : "") + (movies > 0 ? movies + " movies" : ""));
+        packStatus.setText(textures + movies == 0 ? Es.t("•  HD packs: none")
+                : "✓  HD: " + (textures > 0 ? textures + Es.t(" textures") : "") + (textures > 0 && movies > 0 ? ", " : "") + (movies > 0 ? movies + Es.t(" movies") : ""));
         packStatus.setTextColor(textures + movies > 0 ? ObservatoryViews.MINT : ObservatoryViews.SUB);
 
         for (int i = 0; i < gameBtns.length; ++i) {
@@ -634,18 +635,18 @@ public class LauncherActivity extends Activity {
         lanJoinBtn.setEnabled(ready);
         lanJoinBtn.setAlpha(ready ? 1.0f : 0.45f);
         chooseDiscBtn.setEnabled(!busy || importing);
-        chooseDiscBtn.setText(importing ? "Stop" : "Choose Disc…");
+        chooseDiscBtn.setText(importing ? Es.t("Stop") : Es.t("Choose Disc…"));
         findBtn.setEnabled(!busy);
         packBtn.setEnabled(!busy);
 
         for (int i = 0; i < 6; ++i) stylePill(scaleBtns[i], internalScale == i + 1);
         String button = padMenu;
-        for (String[] m : PAD_MENUS) if (m[0].equals(padMenu)) button = m[1];
-        menuBtn.setText("Menu button: " + button);
+        for (String[] m : PAD_MENUS) if (m[0].equals(padMenu)) button = Es.t(m[1]);
+        menuBtn.setText(Es.t("Menu button: ") + button);
         textBtn.setText(Paths.text(this).equals("es") ? "Idioma: español" : "Language: English");
-        vsyncBtn.setText(vsyncOn ? "VSync: On" : "VSync: Off");
+        vsyncBtn.setText(vsyncOn ? Es.t("VSync: On") : Es.t("VSync: Off"));
         stylePill(vsyncBtn, vsyncOn);
-        hudBtn.setText(hudOn ? "Perf HUD: On" : "Perf HUD: Off");
+        hudBtn.setText(hudOn ? Es.t("Perf HUD: On") : Es.t("Perf HUD: Off"));
         stylePill(hudBtn, hudOn);
     }
 
@@ -723,13 +724,13 @@ public class LauncherActivity extends Activity {
             try { work.run(); }
             catch (Importer.NeedsAccess e) {
                 access = !filesAllowed();
-                why = access ? "" : "Only this one part can be read where it is. Copy all parts of the RAR into one folder of this device.";
+                why = access ? "" : Es.t("Only this one part can be read where it is. Copy all parts of the RAR into one folder of this device.");
                 if (!access) waitingFor = null;
             }
             catch (Importer.Refused | TexturePack.Invalid e) { why = e.getMessage(); }
             catch (Exception | LinkageError e) {
                 android.util.Log.w("tnrp", doing + ": " + e);
-                why = "That didn't work. Is there enough free space, and is the file still there?";
+                why = Es.t("That didn't work. Is there enough free space, and is the file still there?");
             }
             final String message = why;
             final boolean open = access;
@@ -778,7 +779,7 @@ public class LauncherActivity extends Activity {
 
     private void takeDisc(Uri uri) {
         final int wanted = game;
-        inBackground("Taking in the disc…", true, () -> {
+        inBackground(Es.t("Taking in the disc…"), true, () -> {
             int n;
             share = -1;
             try (Importer.Source s = Importer.open(this, uri)) {
@@ -788,7 +789,7 @@ public class LauncherActivity extends Activity {
                     try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
                     catch (SecurityException e) {
                         File file = Importer.readable(this, uri);
-                        if (file == null) throw new Importer.Refused("Android won't let this app keep using that file. Choose it from the device's own storage.");
+                        if (file == null) throw new Importer.Refused(Es.t("Android won't let this app keep using that file. Choose it from the device's own storage."));
                         keep = Uri.fromFile(file);
                     }
                     link(n, keep);
@@ -796,7 +797,7 @@ public class LauncherActivity extends Activity {
             } catch (Importer.NeedsAccess e) { waitingFor = uri; waitingIsPack = false; throw e; }
             File file = Importer.readable(this, uri);
             prefs.edit().putString("last_rom_uri", uri.toString()).putString("from." + Importer.DISC + "." + gameIds[n].trim(), file == null ? "" : file.getPath()).apply();
-            done("", () -> { showGame(n); footerNote.setText("Disc checked: " + gameTitle + "."); playBtn.requestFocus(); });
+            done("", () -> { showGame(n); footerNote.setText(Es.t("Disc checked: ") + gameTitle + "."); playBtn.requestFocus(); });
         });
     }
 
@@ -805,9 +806,9 @@ public class LauncherActivity extends Activity {
         final int n = game;
         final String id = gameId, uri = prefs.getString("disc." + id, "");
         if (uri.isEmpty()) { refreshUi(); return; }
-        inBackground("Checking the disc…", false, () -> {
+        inBackground(Es.t("Checking the disc…"), false, () -> {
             try (Importer.Source s = Importer.open(this, Uri.parse(uri))) {
-                if (!gameIds[Importer.game(s, gameIds, gameDols)].trim().equals(id)) throw new Importer.Refused("The linked disc is of another game.");
+                if (!gameIds[Importer.game(s, gameIds, gameDols)].trim().equals(id)) throw new Importer.Refused(Es.t("The linked disc is of another game."));
             } catch (Exception e) {
                 prefs.edit().remove("disc_ok." + id).apply();       // it stays chosen, for when the card or drive is back
                 throw e;
@@ -835,11 +836,11 @@ public class LauncherActivity extends Activity {
     }
 
     private void choosePack() {
-        List<CharSequence> items = new ArrayList<>(java.util.Arrays.asList("HD textures: ZIP, 7z or RAR", "HD textures: folder", "HD movies: ZIP, 7z or RAR", "HD movies: folder"));
+        List<CharSequence> items = new ArrayList<>(java.util.Arrays.asList(Es.t("HD textures: ZIP, 7z or RAR"), Es.t("HD textures: folder"), Es.t("HD movies: ZIP, 7z or RAR"), Es.t("HD movies: folder")));
         final boolean textures = linkedPack() != null, movies = linkedMovies() != null;
-        if (textures) items.add("Remove the HD textures");
-        if (movies) items.add("Remove the HD movies");
-        new AlertDialog.Builder(this).setTitle("HD packs for " + gameTitle)
+        if (textures) items.add(Es.t("Remove the HD textures"));
+        if (movies) items.add(Es.t("Remove the HD movies"));
+        new AlertDialog.Builder(this).setTitle(Es.t("HD packs for ") + gameTitle)
                 .setItems(items.toArray(new CharSequence[0]), (d, which) -> {
                     packIsMovies = which == 2 || which == 3;
                     if (which == 0 || which == 2) pickDocument(PICK_PACK);
@@ -853,10 +854,10 @@ public class LauncherActivity extends Activity {
         final String id = gameId;
         final File prev = movies ? linkedMovies() : linkedPack();
         if (prev == null) return;
-        new AlertDialog.Builder(this).setTitle(movies ? "Remove the HD movies?" : "Remove the HD textures?")
-                .setMessage("The pack you chose and your saves stay as they are.")
+        new AlertDialog.Builder(this).setTitle(movies ? Es.t("Remove the HD movies?") : Es.t("Remove the HD textures?"))
+                .setMessage(Es.t("The pack you chose and your saves stay as they are."))
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Remove", (d, w) -> inBackground("Removing…", false, () -> {
+                .setPositiveButton(Es.t("Remove"), (d, w) -> inBackground(Es.t("Removing…"), false, () -> {
                     if (!prefs.edit().remove((movies ? "movies." : "pack.") + id).remove((movies ? "movieCount." : "textureCount.") + id).commit()) throw new java.io.IOException();
                     if (movies) Importer.wipe(prev); else TexturePack.discard(prev);
                     done("The game's own " + (movies ? "movies" : "textures") + " again.", null);
@@ -867,13 +868,13 @@ public class LauncherActivity extends Activity {
     private void importPackAsync(Uri uri, boolean tree) {
         final boolean movies = packIsMovies;
         final String id = gameId, title = gameTitle;
-        inBackground(movies ? "Taking in the HD movies…" : "Taking in the HD textures…", !tree, () -> {
+        inBackground(movies ? Es.t("Taking in the HD movies…") : Es.t("Taking in the HD textures…"), !tree, () -> {
             int n;
             try { n = movies ? takeMovies(uri, tree, id) : takeTextures(uri, tree, id); }
             catch (Importer.NeedsAccess e) { waitingFor = uri; waitingIsPack = true; throw e; }
             File file = Importer.readable(this, uri);
             prefs.edit().putString("from." + (movies ? Importer.MOVIES : Importer.TEXTURES) + "." + id, file == null ? "" : file.getPath()).apply();
-            done(n + (movies ? " HD movies for " : " HD textures for ") + title + ".", null);
+            done(n + (movies ? Es.t(" HD movies for ") : Es.t(" HD textures for ")) + title + ".", null);
         });
     }
 
@@ -883,7 +884,7 @@ public class LauncherActivity extends Activity {
         final File parent = Paths.dir(new File(Paths.work(this), "textures/" + id)), prev = new File(parent, prefs.getString("pack." + id, "-"));
         File unpacked = null;
         try (TexturePack pack = new TexturePack(parent, id, PackDocuments::gameId, count ->
-                runOnUiThread(() -> { if (!isDestroyed()) footerNote.setText("Taking in the HD textures… " + count); }))) {
+                runOnUiThread(() -> { if (!isDestroyed()) footerNote.setText(Es.t("Taking in the HD textures… ") + count); }))) {
             if (tree && "file".equals(uri.getScheme())) PackDocuments.readFolder(new File(uri.getPath()), "", pack);
             else if (tree) PackDocuments.readTree(getContentResolver(), uri, pack);
             else try (Importer.Source s = Importer.open(this, uri)) {
@@ -894,7 +895,7 @@ public class LauncherActivity extends Activity {
                     unpacked = new File(Paths.work(this), "incoming-pack");
                     Importer.wipe(unpacked);
                     PackDocuments.readFolder(Importer.pack(s, Paths.dir(unpacked)), "", pack);
-                } else throw new Importer.Refused("This isn't a ZIP, 7z or RAR.");
+                } else throw new Importer.Refused(Es.t("This isn't a ZIP, 7z or RAR."));
             }
             File root = pack.checkedDirectory();
             if (!prefs.edit().putString("pack." + id, root.getName()).putInt("textureCount." + id, pack.count()).commit()) throw new java.io.IOException();
@@ -902,7 +903,7 @@ public class LauncherActivity extends Activity {
             TexturePack.discard(prev);
             return pack.count();
         } catch (java.util.zip.ZipException e) {
-            throw new Importer.Refused("The ZIP is damaged. Download the pack again.");
+            throw new Importer.Refused(Es.t("The ZIP is damaged. Download the pack again."));
         } finally {
             if (unpacked != null) Importer.wipe(unpacked);
         }
@@ -934,34 +935,34 @@ public class LauncherActivity extends Activity {
     // ---------------- saves
     private void chooseSaves() {
         if (busy) return;
-        new AlertDialog.Builder(this).setTitle("Saves of " + gameTitle)
-                .setItems(new CharSequence[]{"Copy them to a folder…", "Bring saves in from a folder…"}, (d, which) -> pickDirectory(which == 0 ? PICK_SAVES_OUT : PICK_SAVES_IN))
+        new AlertDialog.Builder(this).setTitle(Es.t("Saves of ") + gameTitle)
+                .setItems(new CharSequence[]{Es.t("Copy them to a folder…"), Es.t("Bring saves in from a folder…")}, (d, which) -> pickDirectory(which == 0 ? PICK_SAVES_OUT : PICK_SAVES_IN))
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void moveSaves(Uri tree, boolean out) {
         final String id = gameId, title = gameTitle;
         if (out) {
-            inBackground("Copying the saves…", false, () -> done("Your saves are in the folder \"" + SaveFiles.copyOut(this, tree, id, title) + "\".", null));
+            inBackground(Es.t("Copying the saves…"), false, () -> done(Es.t("Your saves are in the folder \"") + SaveFiles.copyOut(this, tree, id, title) + "\".", null));
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Bring these saves in?")
-                .setMessage("They take the place of the saves of " + title + " in this app. The ones here now are kept too.")
+        new AlertDialog.Builder(this).setTitle(Es.t("Bring these saves in?"))
+                .setMessage(Es.t("They take the place of the saves of ") + title + Es.t(" in this app. The ones here now are kept too."))
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Bring in", (d, w) -> inBackground("Bringing the saves in…", false, () -> {
+                .setPositiveButton(Es.t("Bring in"), (d, w) -> inBackground(Es.t("Bringing the saves in…"), false, () -> {
                     int n = SaveFiles.bringIn(this, tree, id);
-                    done(n + (n == 1 ? " memory card" : " memory cards") + " brought in for " + title + ".", null);
+                    done(n + (n == 1 ? Es.t(" memory card") : Es.t(" memory cards")) + Es.t(" brought in for ") + title + ".", null);
                 })).show();
     }
 
     private void about() {
-        new AlertDialog.Builder(this).setTitle("Controls & About")
-                .setMessage("CONTROLLER\nBack + Start opens the menu in the game: picture, sound, buttons, cheats and save states. Another button for it can be chosen here."
-                        + " The buttons themselves can be changed in that menu.\n\nTOUCH\nThe buttons on the screen go away while a controller is used.\n\n"
-                        + "LAN\nBoth players need the same version of this program and the same disc. PC and phone can play together.\n\n"
-                        + "ABOUT\nA native recompilation by The Nimbus Recompilation Project. It runs on Kami-No-Shinden " + kamiVersion + " and Eye of Providence " + eopVersion
-                        + ". No game data is included. Free software under the GNU GPL, version 3. It contains UnRAR by Alexander Roshal, zstd by Meta Platforms, the LZMA SDK by Igor Pavlov,"
-                        + " bzip2 by Julian Seward and SDL by Sam Lantinga.")
+        new AlertDialog.Builder(this).setTitle(Es.t("Controls & About"))
+                .setMessage(Es.t("CONTROLLER\nBack + Start opens the menu in the game: picture, sound, buttons, cheats and save states. Another button for it can be chosen here.")
+                        + Es.t(" The buttons themselves can be changed in that menu.\n\nTOUCH\nThe buttons on the screen go away while a controller is used.\n\n")
+                        + Es.t("LAN\nBoth players need the same version of this program and the same disc. PC and phone can play together.\n\n")
+                        + Es.t("ABOUT\nA native recompilation by The Nimbus Recompilation Project. It runs on Kami-No-Shinden ") + kamiVersion + Es.t(" and Eye of Providence ") + eopVersion
+                        + Es.t(". No game data is included. Free software under the GNU GPL, version 3. It contains UnRAR by Alexander Roshal, zstd by Meta Platforms, the LZMA SDK by Igor Pavlov,")
+                        + Es.t(" bzip2 by Julian Seward and SDL by Sam Lantinga."))
                 .setPositiveButton(android.R.string.ok, null).show();
     }
 
@@ -1004,10 +1005,10 @@ public class LauncherActivity extends Activity {
             out.write((String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (java.io.IOException e) {
             part.delete();
-            if (footerNote != null) footerNote.setText("The setting can't be saved. Is the storage full?");
+            if (footerNote != null) footerNote.setText(Es.t("The setting can't be saved. Is the storage full?"));
             return;
         }
-        if (!part.renameTo(at) && footerNote != null) footerNote.setText("The setting can't be saved.");
+        if (!part.renameTo(at) && footerNote != null) footerNote.setText(Es.t("The setting can't be saved."));
     }
 
     private void writeEopSetting(String key, Object value) {
@@ -1032,7 +1033,7 @@ public class LauncherActivity extends Activity {
         String ip = hostIpField.getText().toString().trim();
         prefs.edit().putString("lan_ip", ip).apply();
         if ("join".equals(lanMode) && !ip.isEmpty() && !Patterns.IP_ADDRESS.matcher(ip).matches()) {
-            footerNote.setText("Enter a valid IPv4 host address or leave blank for auto-discovery.");
+            footerNote.setText(Es.t("Enter a valid IPv4 host address or leave blank for auto-discovery."));
             return;
         }
         Intent intent = new Intent(this, GameActivity.class);
@@ -1057,8 +1058,8 @@ public class LauncherActivity extends Activity {
         }
         checkLinked(() -> {
             Paths.log(this).delete();
-            footerNote.setText("host".equals(lanMode) ? "Waiting for a player to choose JOIN ON LAN. You are player 1."
-                    : "join".equals(lanMode) ? "Looking for the host. You are player 2." : "");
+            footerNote.setText("host".equals(lanMode) ? Es.t("Waiting for a player to choose JOIN ON LAN. You are player 1.")
+                    : "join".equals(lanMode) ? Es.t("Looking for the host. You are player 2.") : "");
             startedGame = true;
             startActivity(intent);
         });
@@ -1082,16 +1083,16 @@ public class LauncherActivity extends Activity {
             }
             for (int i = lines.length - 1; i >= 0; --i) {
                 String l = lines[i];
-                if (l.startsWith("crash: ")) return "The game crashed: " + l.substring(7);
-                if (l.startsWith("kami-gc: stopped after")) return "Game closed.";
+                if (l.startsWith("crash: ")) return Es.t("The game crashed: ") + l.substring(7);
+                if (l.startsWith("kami-gc: stopped after")) return Es.t("Game closed.");
                 if (i == lines.length - 1) {        // it never got to its own end: was it Android?
                     String android = endedByAndroid();
                     if (android != null) return android;
                 }
-                if (l.startsWith("kami-gc: ") && !l.contains("JAudio") && !l.contains("EFB peeks")) return "The game stopped: " + l.substring(9);
+                if (l.startsWith("kami-gc: ") && !l.contains("JAudio") && !l.contains("EFB peeks")) return Es.t("The game stopped: ") + l.substring(9);
             }
         } catch (Exception ignored) { }
-        return "Game closed.";
+        return Es.t("Game closed.");
     }
 
     /** Why Android ended the game's process, or null when it ended by itself. */
@@ -1099,11 +1100,11 @@ public class LauncherActivity extends Activity {
         for (android.app.ApplicationExitInfo e : getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(getPackageName(), 0, 4)) {
             if (!e.getProcessName().endsWith(":game")) continue;
             switch (e.getReason()) {
-                case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: return "Android closed the game: the device ran out of memory. A lower resolution or no HD textures needs less.";
-                case android.app.ApplicationExitInfo.REASON_CRASH: case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: return "The game crashed.";
-                case android.app.ApplicationExitInfo.REASON_ANR: return "The game no longer answered, and Android closed it.";
-                case android.app.ApplicationExitInfo.REASON_SIGNALED: return "The game was ended from outside (signal " + e.getStatus() + ").";
-                case android.app.ApplicationExitInfo.REASON_USER_REQUESTED: return "Game closed.";
+                case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: return Es.t("Android closed the game: the device ran out of memory. A lower resolution or no HD textures needs less.");
+                case android.app.ApplicationExitInfo.REASON_CRASH: case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: return Es.t("The game crashed.");
+                case android.app.ApplicationExitInfo.REASON_ANR: return Es.t("The game no longer answered, and Android closed it.");
+                case android.app.ApplicationExitInfo.REASON_SIGNALED: return Es.t("The game was ended from outside (signal ") + e.getStatus() + ").";
+                case android.app.ApplicationExitInfo.REASON_USER_REQUESTED: return Es.t("Game closed.");
                 default: return null;
             }
         }

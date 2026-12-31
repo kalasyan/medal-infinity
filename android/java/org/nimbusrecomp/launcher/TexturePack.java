@@ -87,13 +87,13 @@ final class TexturePack implements AutoCloseable {
                 verify(expected, raw.length, crc, sum);
                 String found = readGame.from(new String(raw, StandardCharsets.UTF_8));
                 if (!found.isEmpty() && !found.equals(game))
-                    throw new Invalid("That pack is for " + found + ". Choose the pack for " + game + ".");
+                    throw new Invalid(Es.t("That pack is for ") + found + Es.t(". Choose the pack for ") + game + ".");
             }
             return;
         }
         if (!KEY.matcher(file).matches()) return;
         if (expected > MAX_TEXTURE_BYTES || file.length() > 160) throw new Invalid("Invalid texture dimensions or size.");
-        if (expected > space) throw new Invalid("Free some space to import this texture pack.");
+        if (expected > space) throw new Invalid(Es.t("Free some space to import this texture pack."));
         File dir = tier.isEmpty() ? root : new File(root, tier);
         if (!dir.isDirectory() && !dir.mkdir() && !dir.isDirectory()) throw new IOException();
         if (!names.add(tier + "/" + file.substring(0, file.length() - 4)))
@@ -115,7 +115,7 @@ final class TexturePack implements AutoCloseable {
             in.reset();
             try (OutputStream out = Files.newOutputStream(new File(dir, file).toPath(), StandardOpenOption.CREATE_NEW)) {
                 for (int n; (n = in.read(block)) != -1;) {
-                    if ((space -= n) < 0) throw new Invalid("Free some space to import this texture pack.");
+                    if ((space -= n) < 0) throw new Invalid(Es.t("Free some space to import this texture pack."));
                     if ((copied += n) > MAX_TEXTURE_BYTES) throw new Invalid("Texture file is too large.");
                     sum.update(block, 0, n);
                     out.write(block, 0, n);
@@ -143,14 +143,14 @@ final class TexturePack implements AutoCloseable {
             if (length < 148) throw new Invalid("Truncated DDS texture.");
             int format = b.order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(128);
             if (format == 71 || format == 77 || format == 83 || format == 98 || format == 99)
-                throw new Invalid("This is a PC BC7/DXT texture pack. Choose the Android ASTC or PNG pack.");
+                throw new Invalid(Es.t("This is a PC BC7/DXT texture pack. Choose the Android ASTC or PNG pack."));
         }
     }
 
     int count() { return names.size(); }
 
     File checkedDirectory() throws Invalid {
-        if (names.isEmpty()) throw new Invalid("No GameCube textures found. Choose the ZIP or its texture folder.");
+        if (names.isEmpty()) throw new Invalid(Es.t("No GameCube textures found. Choose the ZIP or its texture folder."));
         return root;
     }
 

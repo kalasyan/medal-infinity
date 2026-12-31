@@ -179,7 +179,7 @@ def patch_host(folder: Path, commit: str, version: str) -> tuple[Path, Path, str
         with tarfile.open(part, "w:gz") as t:
             t.add(out, out.name)
         part.replace(arc)
-    return out, arc, f"eu-{digest}-{commit}", f"{version} + EU {digest}"      # the caches go by the first 12 characters
+    return out, arc, f"eu-{digest}-{commit}", f"{version} + patches {digest}"      # the caches go by the first 12 characters
 
 
 def fetch_renderer(platform: str, released: bool) -> tuple[Path, Path, str]:

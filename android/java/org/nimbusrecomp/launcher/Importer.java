@@ -101,7 +101,7 @@ final class Importer {
         /** Opens a document and returns a path to it, or null when it can only be read from front to back (some cloud storage). */
         private String hold(ContentResolver r, Uri uri) throws IOException {
             ParcelFileDescriptor fd = r.openFileDescriptor(uri, "r");
-            if (fd == null) throw new Refused("The file can't be opened.");
+            if (fd == null) throw new Refused(Es.t("The file can't be opened."));
             try {
                 if (OsConstants.S_ISREG(Os.fstat(fd.getFileDescriptor()).st_mode)) { held.add(fd); return "/proc/self/fd/" + fd.getFd(); }
             } catch (android.system.ErrnoException ignored) { }
@@ -110,7 +110,7 @@ final class Importer {
         }
         private static void copy(ContentResolver r, Uri uri, File to) throws IOException {
             try (InputStream in = r.openInputStream(uri); OutputStream out = new FileOutputStream(to)) {
-                if (in == null) throw new Refused("The file can't be opened.");
+                if (in == null) throw new Refused(Es.t("The file can't be opened."));
                 byte[] data = new byte[1 << 18];
                 for (int n; (n = in.read(data)) != -1;) out.write(data, 0, n);
             }
@@ -177,7 +177,7 @@ final class Importer {
         } catch (IOException | RuntimeException e) {
             s.close();
             if (e instanceof SecurityException || e instanceof java.io.FileNotFoundException)
-                throw new Refused("The file can't be opened any more. It was moved, renamed or deleted. Choose it again.");
+                throw new Refused(Es.t("The file can't be opened any more. It was moved, renamed or deleted. Choose it again."));
             throw e;
         }
     }

@@ -78,7 +78,7 @@ final class FindPage {
                 bar.setProgress(search ? Importer.findPercent() : a.percent());
                 if (search) {
                     int n = Importer.findCount();
-                    note.setText("Looking in " + Importer.findNote() + (n > 0 ? "\n" + n + " found so far" : ""));
+                    note.setText(Es.t("Looking in ") + Importer.findNote() + (n > 0 ? "\n" + n + Es.t(" found so far") : ""));
                 }
                 bar.postDelayed(this, 150);
             }
@@ -87,12 +87,12 @@ final class FindPage {
 
     void searching() {
         follow(true);
-        button("Stop and show what was found", false, Importer::findStop).requestFocus();
+        button(Es.t("Stop and show what was found"), false, Importer::findStop).requestFocus();
     }
 
     void show(List<Importer.Found> found) {
         all = found;
-        fill(found.isEmpty() ? "Nothing found: no disc and no HD pack of this program in your files." : null);
+        fill(found.isEmpty() ? Es.t("Nothing found: no disc and no HD pack of this program in your files.") : null);
     }
 
     private boolean wanted(Importer.Found f) { return f.best && !a.linked(f.game, f.what); }
@@ -103,12 +103,12 @@ final class FindPage {
         buttons.removeAllViews();
         List<Importer.Found> fresh = new ArrayList<>();
         for (Importer.Found f : all) if (wanted(f)) fresh.add(f);
-        note.setText(say != null ? say : all.size() + " found, " + fresh.size() + " new. Choose one, or take in everything new.");
+        note.setText(say != null ? say : all.size() + Es.t(" found, ") + fresh.size() + Es.t(" new. Choose one, or take in everything new."));
         View first = null;
         for (Importer.Found f : all) {
-            String kind = f.what == Importer.DISC ? "Disc" : f.what == Importer.TEXTURES ? "HD textures" : "HD movies";
-            String how = f.kind == Importer.AS_IS ? "used where it lies" : f.kind == Importer.IN_FOLDER ? "folder" : "is unpacked";
-            String tag = wanted(f) ? "  ·  BEST" : a.linkedFrom(f) ? "  ·  LINKED" : "";
+            String kind = f.what == Importer.DISC ? Es.t("Disc") : f.what == Importer.TEXTURES ? Es.t("HD textures") : Es.t("HD movies");
+            String how = f.kind == Importer.AS_IS ? Es.t("used where it lies") : f.kind == Importer.IN_FOLDER ? Es.t("folder") : Es.t("is unpacked");
+            String tag = wanted(f) ? Es.t("  ·  BEST") : a.linkedFrom(f) ? Es.t("  ·  LINKED") : "";
             Button b = a.pillButton(a.titleOf(f.game) + "  ·  " + kind + "  ·  " + size(f.size) + "  ·  " + how + tag + "\n" + f.file.getPath(), v -> take(Collections.singletonList(f)));
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             b.setMaxLines(3);
@@ -118,9 +118,9 @@ final class FindPage {
             list.addView(b, at);
             if (first == null) first = b;
         }
-        View go = fresh.isEmpty() ? null : button("Take in everything new (" + fresh.size() + ")", true, () -> take(fresh));
-        button("Search again", false, () -> { a.closeFind(); a.askFind(); });
-        View back = button("Back", false, a::closeFind);
+        View go = fresh.isEmpty() ? null : button(Es.t("Take in everything new (") + fresh.size() + ")", true, () -> take(fresh));
+        button(Es.t("Search again"), false, () -> { a.closeFind(); a.askFind(); });
+        View back = button(Es.t("Back"), false, a::closeFind);
         (go != null ? go : first != null && say == null ? first : back).requestFocus();
     }
 
@@ -128,13 +128,13 @@ final class FindPage {
         if (a.busy()) return;
         list.removeAllViews();
         buttons.removeAllViews();
-        button("Stop", false, Importer::cancel).requestFocus();
+        button(Es.t("Stop"), false, Importer::cancel).requestFocus();
         bar.setProgress(0);
         follow(false);
         a.takeFound(what);
     }
 
-    void working(Importer.Found f, String title) { note.setText("Taking in " + title + "\n" + f.file.getPath()); }
+    void working(Importer.Found f, String title) { note.setText(Es.t("Taking in ") + title + "\n" + f.file.getPath()); }
 
     void over(String what) { fill(what); }
 

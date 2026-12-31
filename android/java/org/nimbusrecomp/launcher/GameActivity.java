@@ -45,6 +45,7 @@ public class GameActivity extends SDLActivity {
             }
         }
         super.onCreate(state);
+        Es.on = Paths.text(this).equals("es");
     }
 
     @Override protected String[] getLibraries() { return new String[] {"SDL3", "main"}; }
@@ -153,9 +154,9 @@ public class GameActivity extends SDLActivity {
     @Override public void onBackPressed() {
         if (leaving != null && leaving.isShowing()) return;
         leaving = new android.app.AlertDialog.Builder(this)
-                .setMessage("Leave the game? What you haven't saved is lost.")
-                .setPositiveButton("Leave", (d, w) -> finish())
-                .setNegativeButton("Keep playing", null).show();
+                .setMessage(Es.t("Leave the game? What you haven't saved is lost."))
+                .setPositiveButton(Es.t("Leave"), (d, w) -> finish())
+                .setNegativeButton(Es.t("Keep playing"), null).show();
         leaving.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 

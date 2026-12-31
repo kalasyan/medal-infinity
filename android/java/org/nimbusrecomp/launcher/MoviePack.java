@@ -30,7 +30,7 @@ final class MoviePack {
                 String text = new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
                 if (!text.contains("nimbus.movies.v1")) break;
                 String of = PackDocuments.gameId(text);
-                if (!of.isEmpty() && !of.equals(game)) throw new Importer.Refused("These HD movies are for " + of + ", not for " + game + ".");
+                if (!of.isEmpty() && !of.equals(game)) throw new Importer.Refused(Es.t("These HD movies are for ") + of + Es.t(", not for ") + game + ".");
                 try {
                     JSONArray all = new JSONObject(text).getJSONArray("movies");
                     for (int i = 0; i < all.length(); ++i) {
@@ -45,7 +45,7 @@ final class MoviePack {
             if (below == null || below.length != 1) break;
             dir = below[0];
         }
-        throw new Importer.Refused("This isn't a pack of HD movies.");
+        throw new Importer.Refused(Es.t("This isn't a pack of HD movies."));
     }
 
     /** The same from a folder that can be read where it lies. */

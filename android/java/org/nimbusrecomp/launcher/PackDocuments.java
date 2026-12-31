@@ -56,7 +56,7 @@ final class PackDocuments {
                 long available = cache.getUsableSpace() - (64L << 20);
                 byte[] data = new byte[1 << 18];
                 for (int n; (n = in.read(data)) != -1;) {
-                    if ((available -= n) < 0) throw new TexturePack.Invalid("Not enough space for this ZIP.");
+                    if ((available -= n) < 0) throw new TexturePack.Invalid(Es.t("Not enough space for this ZIP."));
                     out.write(data, 0, n);
                 }
             }
