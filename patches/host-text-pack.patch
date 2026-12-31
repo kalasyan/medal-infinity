@@ -1,0 +1,404 @@
+diff -urN a/src/gc_disc.cpp b/src/gc_disc.cpp
+--- a/src/gc_disc.cpp	2026-12-31 00:24:38.827022225 +0000
++++ b/src/gc_disc.cpp	2026-12-31 00:24:38.839654142 +0000
+@@ -8,6 +8,7 @@
+ #include <fstream>
+ 
+ #include "cpu_abi.h"
++#include "text_pack.h"
+ 
+ namespace tnrp {
+ namespace {
+@@ -59,6 +60,17 @@
+     return parse_dol(b, image_.size(), error);
+ }
+ 
++bool Disc::lay_over(const std::string& text_pack, std::string& error) {
++    if (!is_disc_) { error = "a text pack needs a disc image"; return false; }
++    kami::TextPack pack;
++    return pack.load(text_pack, error) && pack.apply(image_, [this](uint32_t guest) -> size_t {
++        for (const Section& s : sections_)
++            if (guest >= s.load_address && guest - s.load_address < s.length)
++                return size_t(dol_offset_) + s.file_offset + (guest - s.load_address);
++        return 0;
++    }, error) && parse_fst(error);
++}
++
+ bool Disc::parse_disc_header(std::string& error) {
+     const uint8_t* b = image_.data();
+     game_id_.assign(reinterpret_cast<const char*>(b), 6);
+diff -urN a/src/gc_disc.h b/src/gc_disc.h
+--- a/src/gc_disc.h	2026-12-31 00:24:38.827056938 +0000
++++ b/src/gc_disc.h	2026-12-31 00:24:38.839536488 +0000
+@@ -17,6 +17,9 @@
+     // Load an ISO/GCM image or a .dol file. Returns false with `error` set.
+     bool load(const std::string& path, std::string& error);
+ 
++    // Lay a translation (text_pack.h) over the loaded image. Returns false with `error` set and the image as it was.
++    bool lay_over(const std::string& text_pack, std::string& error);
++
+     bool is_disc() const { return is_disc_; }
+     const std::string& game_id() const { return game_id_; }
+     const std::string& title() const { return title_; }
+diff -urN a/src/gc_host.cpp b/src/gc_host.cpp
+--- a/src/gc_host.cpp	2026-12-31 00:24:38.827077926 +0000
++++ b/src/gc_host.cpp	2026-12-31 00:24:46.287480123 +0000
+@@ -172,6 +172,7 @@
+     std::string disc;      // disc image or bare .dol (required)
+     std::string eop;       // Eye of Providence library (required, no fallback)
+     std::string eop_dir;   // session output directory
++    std::string text_pack;    // optional translation laid over the disc in memory (text_pack.h)
+     std::string texture_pack; // optional extracted HD texture pack folder
+     std::string shader_seed;  // optional folder (or initial_pipeline_cache.db path) for SAGAS_RESOURCES
+     double target_fps = 0.0;  // optional native game FPS (e.g. 30 or 60) for HUD/renderer
+@@ -228,6 +229,7 @@
+         else if (a == "--idle") o.idle = need("--idle");
+         else if (a == "--retrace-wait") o.retrace_wait = need("--retrace-wait");
+         else if (a == "--disc") o.disc = need("--disc");
++        else if (a == "--text-pack") o.text_pack = need("--text-pack");
+         else if (a == "--eop") o.eop = need("--eop");
+         else if (a == "--eop-dir") o.eop_dir = need("--eop-dir");
+         else if (a == "--texture-pack") o.texture_pack = need("--texture-pack");
+@@ -5694,6 +5696,11 @@
+     if (!m.disc.load(opt.disc, error)) die(error.c_str());
+     std::fprintf(stderr, "kami-gc: %s (%s) %s\n", m.disc.game_id().c_str(), m.disc.title().c_str(),
+                  m.disc.is_disc() ? "disc image" : "bare DOL");
++    if (!opt.text_pack.empty()) {        // the game goes on in the disc's own language when it doesn't fit
++        std::string why;
++        const bool laid = m.disc.lay_over(opt.text_pack, why);
++        std::fprintf(stderr, "kami-gc: text pack %s%s\n", laid ? "in place" : "not used: ", why.c_str());
++    }
+ 
+     m.cores.push_back(load_core(opt.core));
+     m.core_lib = m.cores[0].lib;
+diff -urN a/src/text_pack.h b/src/text_pack.h
+--- a/src/text_pack.h	1970-01-01 00:00:00.000000000 +0000
++++ b/src/text_pack.h	2026-12-31 00:24:38.829109702 +0000
+@@ -0,0 +1,327 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// A translation, laid over the disc image in memory: the player's file is never written to.
++//
++// The pack (tools/text_pack.py makes it) has the new messages, and for each of the program's fonts how to put together the
++// letters it lacks out of its own. Messages the pack doesn't have stay as they are on the disc. Nothing is changed unless
++// all of it fits this disc. All numbers are big-endian, like the game's:
++//   "MTXP0001"
++//   u16 files;  each: u8 n, name[n], u16 messages; each: u16 index, u16 length, u16 text[length]
++//   u8 fonts;   each: u32 guest address, u32 packed size, u32 size, u32 FNV-1a of the packed bytes, u8 letters;
++//               each letter: u16 code, u16 the code it takes the place of, u8 width, u8 steps; each step:
++//                 u8 0, u16 source code, i8 sx, sy, w, h, dx, dy, dh, u8 flip (1 left-right, 2 upside down)
++//                 u8 1, i8 x, y, u8 ink, edge, columns, rows, u16 row bits[rows] (a drawing of our own)
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <functional>
++#include <iterator>
++#include <map>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace kami {
++
++using Bytes = std::vector<uint8_t>;
++
++inline uint32_t tp_be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
++inline uint32_t tp_be16(const uint8_t* p) { return uint32_t(p[0]) << 8 | p[1]; }
++inline void tp_put32(Bytes& b, uint32_t v) { for (int s = 24; s >= 0; s -= 8) b.push_back(uint8_t(v >> s)); }
++
++// The game's "Le" compression: two bits say what comes next, four of them to a byte, low bits first.
++//   0: two bytes, a copy of 3-18 bytes from 5-4100 back   1: one byte, a copy of 2-65 from 1-4 back   2: a byte   3: three bytes
++inline Bytes unpack_le(const uint8_t* p, size_t n, size_t* used = nullptr) {
++    const auto need = [&](size_t at, size_t k) { if (at + k > n) throw std::runtime_error("packed data ends early"); };
++    need(0, 6);
++    if (p[0] != 'L' || p[1] != 'e') throw std::runtime_error("not packed data");
++    const size_t size = size_t(p[2]) | size_t(p[3]) << 8 | size_t(p[4]) << 16 | size_t(p[5]) << 24;
++    if (size > (16u << 20)) throw std::runtime_error("packed data is too big");
++    Bytes o;
++    size_t at = 6;
++    while (o.size() < size) {
++        need(at, 1);
++        const uint8_t flags = p[at++];
++        for (int s = 0; s < 8 && o.size() < size; s += 2) {
++            const int kind = flags >> s & 3;
++            if (kind >= 2) {
++                const size_t k = kind == 2 ? 1 : 3;
++                need(at, k);
++                o.insert(o.end(), p + at, p + at + k);
++                at += k;
++                continue;
++            }
++            size_t back, len;
++            if (kind == 0) {
++                need(at, 2);
++                const unsigned t = p[at] | unsigned(p[at + 1]) << 8;
++                at += 2; back = (t & 0xFFF) + 5; len = (t >> 12) + 3;
++            } else {
++                need(at, 1);
++                const unsigned t = p[at++];
++                back = (t & 3) + 1; len = (t >> 2) + 2;
++            }
++            if (back > o.size()) throw std::runtime_error("packed data is damaged");
++            while (len--) o.push_back(o[o.size() - back]);
++        }
++    }
++    o.resize(size);
++    if (used) *used = at;
++    return o;
++}
++
++inline Bytes pack_le(const Bytes& in) {
++    const size_t n = in.size();
++    struct Step { uint32_t cost; uint8_t kind, len; uint16_t back; };
++    std::vector<Step> best(n + 1, Step{0, 0, 0, 0});
++    // The longest far copy at each place, by chains of the places that start with the same three bytes.
++    std::vector<int32_t> head(1 << 16, -1), prev(n, -1);
++    std::vector<std::pair<uint8_t, uint16_t>> far(n, {0, 0});
++    for (size_t i = 0; i + 3 <= n; ++i) {
++        const uint32_t h = (in[i] * 0x9E5Fu ^ in[i + 1] * 0x3D4Du ^ in[i + 2] * 0x7A69u) & 0xFFFF;
++        const size_t most = std::min<size_t>(18, n - i);
++        int tries = 1024;
++        for (int32_t j = head[h]; j >= 0 && i - size_t(j) <= 4100 && tries--; j = prev[size_t(j)]) {
++            if (i - size_t(j) < 5) continue;
++            size_t k = 0;
++            while (k < most && in[size_t(j) + k] == in[i + k]) ++k;
++            if (k >= 3 && k > far[i].first) { far[i] = {uint8_t(k), uint16_t(i - size_t(j))}; if (k == most) break; }
++        }
++        prev[i] = head[h];
++        head[h] = int32_t(i);
++    }
++    for (size_t i = n; i-- > 0;) {       // the cheapest way from each place to the end, in bits
++        Step b{best[i + 1].cost + 10, 2, 1, 0};
++        const auto offer = [&](uint32_t cost, uint8_t kind, size_t len, size_t back) {
++            cost += best[i + len].cost;
++            if (cost < b.cost) b = Step{cost, kind, uint8_t(len), uint16_t(back)};
++        };
++        if (i + 3 <= n) offer(26, 3, 3, 0);
++        for (size_t k = 3; k <= far[i].first; ++k) offer(18, 0, k, far[i].second);
++        for (size_t back = 1; back <= 4 && back <= i; ++back) {
++            size_t k = 0;
++            while (k < 65 && i + k < n && in[i + k - back] == in[i + k])
++                if (++k >= 2) offer(10, 1, k, back);
++        }
++        best[i] = b;
++    }
++    Bytes o{'L', 'e', uint8_t(n), uint8_t(n >> 8), uint8_t(n >> 16), uint8_t(n >> 24)};
++    size_t flags = 0;
++    int used = 4;
++    for (size_t i = 0; i < n; i += best[i].len) {
++        const Step& s = best[i];
++        if (used == 4) { flags = o.size(); o.push_back(0); used = 0; }
++        o[flags] |= uint8_t(s.kind << 2 * used++);
++        if (s.kind == 0) {
++            const unsigned t = unsigned(s.back - 5) | unsigned(s.len - 3) << 12;
++            o.push_back(uint8_t(t)); o.push_back(uint8_t(t >> 8));
++        } else if (s.kind == 1) {
++            o.push_back(uint8_t((s.back - 1) | (s.len - 2) << 2));
++        } else {
++            o.insert(o.end(), in.begin() + std::ptrdiff_t(i), in.begin() + std::ptrdiff_t(i + s.len));
++        }
++    }
++    return o;
++}
++
++class TextPack {
++  public:
++    bool load(const std::string& path, std::string& error) {
++        std::ifstream f(path, std::ios::binary);
++        data_.assign(std::istreambuf_iterator<char>(f), {});
++        if (data_.size() < 8 || std::memcmp(data_.data(), "MTXP0001", 8) != 0) { error = "not a text pack: " + path; return false; }
++        return true;
++    }
++
++    // image: the disc. data_at: the guest address of initialised data to its place in the image, or 0.
++    bool apply(Bytes& image, const std::function<size_t(uint32_t)>& data_at, std::string& error) {
++        try {
++            at_ = 8;
++            std::vector<std::pair<size_t, Bytes>> patches;      // done at the end, when everything was found to fit
++            Bytes tail;                                         // the new files, after the end of the disc
++            const size_t end = (image.size() + 0x7FFF) & ~size_t(0x7FFF);
++            for (unsigned files = u16(); files--;) {
++                const std::string name = text(u8());
++                const size_t entry = find(image, name);
++                Bytes file = messages(image, entry);
++                tail.resize((tail.size() + 31) & ~size_t(31));
++                Bytes place;
++                if (end + tail.size() + file.size() > 0x7FFFFFFFu) throw std::runtime_error("the disc has no room");
++                tp_put32(place, uint32_t(end + tail.size()));
++                tp_put32(place, uint32_t(file.size()));
++                patches.push_back({entry + 4, place});
++                tail.insert(tail.end(), file.begin(), file.end());
++            }
++            for (unsigned fonts = u8(); fonts--;) {
++                const uint32_t guest = u32(), packed = u32(), size = u32(), sum = u32();
++                const size_t where = data_at(guest);
++                if (!where || where + packed > image.size()) throw std::runtime_error("a font isn't where it should be");
++                uint32_t h = 2166136261u;
++                for (size_t i = 0; i < packed; ++i) h = (h ^ image[where + i]) * 16777619u;
++                if (h != sum) throw std::runtime_error("a font isn't the one the pack is for");
++                Bytes raw = unpack_le(image.data() + where, packed);
++                if (raw.size() != size) throw std::runtime_error("a font has another size");
++                Bytes out = pack_le(letters(raw));
++                if (out.size() > packed) throw std::runtime_error("a font doesn't fit in its place");
++                patches.push_back({where, out});
++            }
++            if (at_ != data_.size()) throw std::runtime_error("the text pack has something else at its end");
++            image.resize(end);
++            image.insert(image.end(), tail.begin(), tail.end());
++            for (const auto& [to, bytes] : patches) std::copy(bytes.begin(), bytes.end(), image.begin() + std::ptrdiff_t(to));
++            return true;
++        } catch (const std::exception& e) {
++            error = e.what();
++            return false;
++        }
++    }
++
++  private:
++    Bytes data_;
++    size_t at_ = 0;
++
++    const uint8_t* take(size_t n) {
++        if (n > data_.size() - at_) throw std::runtime_error("the text pack ends early");
++        at_ += n;
++        return data_.data() + at_ - n;
++    }
++    unsigned u8() { return *take(1); }
++    int s8() { return int8_t(*take(1)); }
++    unsigned u16() { return tp_be16(take(2)); }
++    uint32_t u32() { return tp_be32(take(4)); }
++    std::string text(size_t n) { const auto* p = reinterpret_cast<const char*>(take(n)); return {p, n}; }
++
++    static bool same(const std::string& a, const std::string& b) {
++        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
++            const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; };
++            return low(x) == low(y);
++        });
++    }
++
++    // Where the file's entry of the disc's table is in the image.
++    static size_t find(const Bytes& image, const std::string& name) {
++        const size_t fst = tp_be32(&image.at(0x424)), size = tp_be32(&image.at(0x428));
++        if (size < 12 || fst + size > image.size()) throw std::runtime_error("the disc has no file table");
++        const uint8_t* t = image.data() + fst;
++        const size_t count = tp_be32(t + 8);
++        if (count * 12 >= size) throw std::runtime_error("the disc's file table is damaged");
++        std::vector<std::pair<size_t, std::string>> in{{count, ""}};
++        for (size_t i = 1; i < count; ++i) {
++            while (in.size() > 1 && i >= in.back().first) in.pop_back();
++            const uint8_t* e = t + i * 12;
++            const size_t s = count * 12 + (tp_be32(e) & 0xFFFFFF);
++            if (s >= size) break;
++            const char* c = reinterpret_cast<const char*>(t + s);
++            const std::string path = in.back().second + std::string(c, strnlen(c, size - s));
++            if (e[0]) in.push_back({tp_be32(e + 8), path + "/"});
++            else if (same(path, name)) return fst + i * 12;
++        }
++        throw std::runtime_error("the disc has no " + name);
++    }
++
++    // The file with the pack's messages in place of its own.
++    Bytes messages(const Bytes& image, size_t entry) {
++        const size_t at = tp_be32(&image[entry + 4]), size = tp_be32(&image[entry + 8]);
++        if (size < 4 || at + size > image.size()) throw std::runtime_error("a message file is outside the disc");
++        const uint8_t* f = image.data() + at;
++        const size_t count = tp_be32(f);
++        if (4 + 4 * uint64_t(count) > size) throw std::runtime_error("a message file is damaged");
++        std::map<unsigned, std::pair<const uint8_t*, size_t>> fresh;
++        for (unsigned n = u16(); n--;) {
++            const unsigned index = u16(), length = u16();
++            if (index >= count) throw std::runtime_error("a message file is shorter than the pack's");
++            fresh[index] = {take(length * 2), length * 2};
++        }
++        Bytes o, body;
++        tp_put32(o, uint32_t(count));
++        for (size_t i = 0; i < count; ++i) {
++            tp_put32(o, uint32_t(4 + 4 * count + body.size()));
++            const size_t a = tp_be32(f + 4 + 4 * i), b = i + 1 < count ? tp_be32(f + 8 + 4 * i) : size;
++            if (a > b || b > size) throw std::runtime_error("a message file is damaged");
++            const auto it = fresh.find(unsigned(i));
++            const uint8_t* p = it == fresh.end() ? f + a : it->second.first;
++            body.insert(body.end(), p, p + (it == fresh.end() ? b - a : it->second.second));
++        }
++        o.insert(o.end(), body.begin(), body.end());
++        return o;
++    }
++
++    // A font: letters of 4 bits a pixel, their palettes, their codes in order, their widths.
++    struct Glyph { Bytes pixels; uint8_t width; };
++
++    Bytes letters(Bytes raw) {
++        if (raw.size() < 32) throw std::runtime_error("a font is damaged");
++        const size_t count = tp_be16(&raw[2]), widths = tp_be32(&raw[8]), codes = tp_be32(&raw[12]), pixels = tp_be32(&raw[16]),
++                     palettes = tp_be32(&raw[20]);
++        if (!count || pixels >= palettes || codes + 2 * count > raw.size() || widths + count > raw.size() || palettes > raw.size())
++            throw std::runtime_error("a font is damaged");
++        const size_t each = (palettes - pixels) / count;
++        const int w = each == 392 ? 28 : each == 512 ? 32 : 0, h = w;
++        if (!w) throw std::runtime_error("a font has letters of another size");
++        std::map<unsigned, Glyph> font;
++        for (size_t i = 0; i < count; ++i) {
++            Glyph g{Bytes(size_t(w * h)), raw[widths + i]};
++            for (size_t k = 0; k < each; ++k) {
++                g.pixels[2 * k] = raw[pixels + i * each + k] >> 4;
++                g.pixels[2 * k + 1] = raw[pixels + i * each + k] & 15;
++            }
++            font[tp_be16(&raw[codes + 2 * i])] = g;
++        }
++        const std::map<unsigned, Glyph> old = font;
++        for (unsigned n = u8(); n--;) {
++            const unsigned code = u16(), gone = u16();
++            Glyph g{Bytes(size_t(w * h)), uint8_t(u8())};
++            const auto put = [&](int x, int y, unsigned v, bool under) {
++                if (x < 0 || y < 0 || x >= w || y >= h) return;
++                uint8_t& p = g.pixels[size_t(y * w + x)];
++                if (!under || !p) p = uint8_t(v);
++            };
++            for (unsigned steps = u8(); steps--;) {
++                if (u8() == 0) {
++                    const auto src = old.find(u16());
++                    const int sx = s8(), sy = s8(), cw = s8(), ch = s8(), dx = s8(), dy = s8(), dh = s8();
++                    const unsigned flip = u8();
++                    if (src == old.end() || sx < 0 || sy < 0 || cw < 0 || ch < 0 || sy + ch > h) throw std::runtime_error("a font lacks a letter");
++                    for (int y = 0; y < dh; ++y) {
++                        const int yy = flip & 2 ? ch - 1 - y * ch / dh : y * ch / dh;
++                        for (int x = 0; x < cw; ++x) {
++                            const int xx = sx + (flip & 1 ? cw - 1 - x : x);
++                            if (const unsigned v = xx < w ? src->second.pixels[size_t((sy + yy) * w + xx)] : 0) put(dx + x, dy + y, v, false);
++                        }
++                    }
++                } else {
++                    const int x0 = s8(), y0 = s8();
++                    const unsigned ink = u8() & 15, edge = u8() & 15, columns = u8(), rows = u8();
++                    const uint8_t* bits = take(rows * 2);
++                    const auto each_dot = [&](auto&& f) {
++                        for (unsigned y = 0; y < rows; ++y)
++                            for (unsigned x = 0; x < columns; ++x)
++                                if (tp_be16(bits + 2 * y) >> (columns - 1 - x) & 1) f(x0 + int(x), y0 + int(y));
++                    };
++                    if (edge) {          // outlined letters: a faint rim, then the outline
++                        each_dot([&](int x, int y) { for (int i = -2; i <= 2; ++i) for (int j = -2; j <= 2; ++j) if (std::abs(i) + std::abs(j) <= 2) put(x + i, y + j, 7, true); });
++                        each_dot([&](int x, int y) { for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) put(x + i, y + j, edge, false); });
++                    }
++                    each_dot([&](int x, int y) { put(x, y, ink, false); });
++                }
++            }
++            if (font.count(code) || !font.erase(gone)) throw std::runtime_error("a font has other letters");
++            font[code] = g;
++        }
++        size_t i = 0;                    // the game looks a code up by halves, so they stay in order
++        for (const auto& [code, g] : font) {
++            raw[codes + 2 * i] = uint8_t(code >> 8);
++            raw[codes + 2 * i + 1] = uint8_t(code);
++            raw[widths + i] = g.width;
++            for (size_t k = 0; k < each; ++k) raw[pixels + i * each + k] = uint8_t(g.pixels[2 * k] << 4 | g.pixels[2 * k + 1]);
++            ++i;
++        }
++        return raw;
++    }
++};
++
++} // namespace kami

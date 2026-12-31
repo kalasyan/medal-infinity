@@ -58,11 +58,12 @@ public class LauncherActivity extends Activity {
     private TextView subtitleView, descView, discStatus, coreStatus, packStatus, footerNote;
     private Button playBtn, local2Btn, lanHostBtn, lanJoinBtn, chooseDiscBtn, findBtn, packBtn, menuBtn;
     private final Button[] scaleBtns = new Button[6];
-    private Button vsyncBtn, hudBtn;
+    private Button vsyncBtn, hudBtn, textBtn;
     private EditText hostIpField;
 
     private boolean busy = false;
     private boolean startedGame = false;
+    private boolean playAsked;                      // another app (the Medabots pack) wants the game and not this screen
     private int internalScale = 2;
     private boolean vsyncOn = false;
     private boolean hudOn = true;
@@ -88,7 +89,8 @@ public class LauncherActivity extends Activity {
             packIsMovies = state.getBoolean("packIsMovies");
             findAfterAccess = state.getBoolean("findAfterAccess");
             startedGame = state.getBoolean("startedGame");
-        }
+            playAsked = state.getBoolean("playAsked");
+        } else playAsked = getIntent().getBooleanExtra("play", false);
         gameIds = getResources().getStringArray(R.array.game_ids);
         gameTitles = getResources().getStringArray(R.array.game_titles);
         gameDols = getResources().getStringArray(R.array.game_dols);
@@ -99,6 +101,11 @@ public class LauncherActivity extends Activity {
         bringDiscs(getSharedPreferences("launcher", MODE_PRIVATE));
         pick(Math.max(0, java.util.Arrays.asList(gameIds).indexOf(prefs.getString("game", ""))));
         readEopSettings();
+        if (!prefs.getBoolean("hud_set", false)) {  // the performance display starts hidden
+            prefs.edit().putBoolean("hud_set", true).apply();
+            hudOn = false;
+            writeHud();
+        }
 
         stage = new FrameLayout(this);
         skyView = new ObservatoryViews.SkyView(this, gameId);
@@ -220,6 +227,11 @@ public class LauncherActivity extends Activity {
             writeHud();
             refreshUi();
         });
+        textBtn = pillButton("", v -> {
+            prefs.edit().putString("text", Paths.text(this).equals("es") ? "en" : "es").apply();
+            refreshUi();
+        });
+        togRow.addView(textBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
         togRow.addView(vsyncBtn, weighted());
         togRow.addView(hudBtn, weighted());
         menuBtn = pillButton("", v -> {
@@ -303,6 +315,24 @@ public class LauncherActivity extends Activity {
         showGame(game);
         stage.post(() -> (playBtn.isEnabled() ? playBtn : chooseDiscBtn).requestFocus());       // for controllers
         firstAccess();
+        if (state == null) playNow();
+    }
+
+    /** Asked for by another app: straight to the game when its disc is known. Afterwards back to that app. */
+    private void playNow() {
+        String text = getIntent().getStringExtra("text");
+        if (text != null) prefs.edit().putString("text", text).apply();
+        refreshUi();
+        if (playAsked && playBtn.isEnabled()) startGame(false, null);
+        else playAsked = false;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        playAsked = intent.getBooleanExtra("play", false);
+        if (startedGame || busy) return;            // the last one is still closing
+        playNow();
     }
 
     private FrameLayout bannerBox;
@@ -370,6 +400,7 @@ public class LauncherActivity extends Activity {
         state.putBoolean("packIsMovies", packIsMovies);
         state.putBoolean("findAfterAccess", findAfterAccess);
         state.putBoolean("startedGame", startedGame);
+        state.putBoolean("playAsked", playAsked);
     }
 
     @Override protected void onResume() {
@@ -399,6 +430,12 @@ public class LauncherActivity extends Activity {
         startedGame = false;
         busy = false;
         String how = howItEnded();
+        if (playAsked && how.equals("Game closed.")) {
+            playAsked = false;
+            finish();
+            return;
+        }
+        playAsked = false;
         footerNote.setText(how);
         readEopSettings();                          // the game's menu may have changed them
         refreshUi();
@@ -602,6 +639,7 @@ public class LauncherActivity extends Activity {
         String button = padMenu;
         for (String[] m : PAD_MENUS) if (m[0].equals(padMenu)) button = m[1];
         menuBtn.setText("Menu button: " + button);
+        textBtn.setText(Paths.text(this).equals("es") ? "Idioma: español" : "Language: English");
         vsyncBtn.setText(vsyncOn ? "VSync: On" : "VSync: Off");
         stylePill(vsyncBtn, vsyncOn);
         hudBtn.setText(hudOn ? "Perf HUD: On" : "Perf HUD: Off");
@@ -1006,6 +1044,7 @@ public class LauncherActivity extends Activity {
         } catch (Exception ignored) { }
         intent.putExtra("disc", uriStr);
         intent.putExtra("local2", local2);
+        intent.putExtra("text", Paths.text(this));
         File pack = linkedPack();
         if (pack != null) intent.putExtra("texturePack", pack.getPath());
         if (linkedMovies() != null) intent.putExtra("moviePack", linkedMovies().getPath());

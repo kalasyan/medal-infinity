@@ -81,6 +81,16 @@ public class GameActivity extends SDLActivity {
         // The European disc has several languages and picks one from the console's settings: use the phone's.
         String language = java.util.Locale.getDefault().getLanguage();
         if (java.util.Arrays.asList("en", "de", "fr", "es", "it", "nl").contains(language)) { a.add("--language"); a.add(language); }
+        String text = getIntent().getStringExtra("text");
+        if (text != null && !text.equals("en")) {
+            File pack = new File(getCodeCacheDir(), "text-" + text + ".bin");
+            try (java.io.InputStream in = getAssets().open("text/" + text + ".bin")) {
+                java.nio.file.Files.copy(in, pack.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                a.add("--text-pack"); a.add(pack.getPath());
+            } catch (java.io.IOException e) {       // then in the disc's own language
+                android.util.Log.w("tnrp", "no text in " + text + ": " + e);
+            }
+        }
         a.add("--disc"); a.add(disc != null ? "/proc/self/fd/" + disc.getFd() : "(disc unavailable)");
         a.add("--eop"); a.add(new File(libDir, "libsagas_live_graphics.so").getPath());
         a.add("--eop-dir"); a.add(Paths.eopDir(this).getPath());

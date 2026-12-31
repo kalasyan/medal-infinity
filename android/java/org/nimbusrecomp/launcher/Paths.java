@@ -27,5 +27,10 @@ final class Paths {
         File ext = c.getExternalFilesDir("logs");
         return new File(ext != null ? dir(ext) : dir(new File(work(c), "logs")), "last-run.log");
     }
+    /** The language of the game's text: "en", the disc's own, or "es", our translation (assets/text/es.bin). */
+    static String text(Context c) {
+        String mine = java.util.Locale.getDefault().getLanguage().equals("es") ? "es" : "en";
+        return c.getSharedPreferences("tnrp_launcher", Context.MODE_PRIVATE).getString("text", mine);
+    }
     static File dir(File f) { f.mkdirs(); return f; }
 }

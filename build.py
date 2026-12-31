@@ -584,6 +584,9 @@ def package_android(modules: dict[str, Path], released: bool) -> Path:
         (bundle / "assets").mkdir()
         places = {g["id"]: f"lib/arm64-v8a/lib{g['id']}.so" for g in GAMES}
         (bundle / "assets/game.json").write_text(game_json(places, modules, host_ver, rend_ver), encoding="utf-8")
+        (bundle / "assets/text").mkdir()
+        for folder in sorted(p for p in (ROOT / "text").iterdir() if p.is_dir()):      # our own translations
+            run([sys.executable, ROOT / "tools/text_pack.py", folder, bundle / "assets/text" / f"{folder.name}.bin"])
         for g in GAMES if seed else ():
             (bundle / "assets/shaders" / g["id"]).mkdir(parents=True)
             shutil.copy2(seed, bundle / "assets/shaders" / g["id"] / "initial_pipeline_cache.db")
