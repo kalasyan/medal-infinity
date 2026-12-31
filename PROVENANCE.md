@@ -4,7 +4,7 @@ Modified from https://github.com/thebabyhippo303/Bionicle-GC-Recomp at commit `3
 
 ## Game input (not in this repository)
 
-- BIONICLE, GameCube, Europe, `GVOP69`. SHA-256 of `main.dol`: `200f0b26474fd44b85ad80948fcba20150a0a802eca4bc8f81185362581f195f`
+- Medabots Infinity, GameCube, USA, `GM6EE9`. SHA-256 of `main.dol`: `6945911b85ffc3d7df025f99d10646024c3a3a830ae65f7f97d0c3ee5bcc0b25`
 
 `build.py` checks the game ID and `main.dol` before it uses a disc.
 
@@ -12,10 +12,9 @@ Modified from https://github.com/thebabyhippo303/Bionicle-GC-Recomp at commit `3
 
 | Part | Source | Revision |
 | :--- | :--- | :--- |
-| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `5edcd97a8040bb4d02544514998df20b15785244`, with `patches/host-pal.patch` |
+| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `5edcd97a8040bb4d02544514998df20b15785244`, with `patches/host-pal.patch` and `patches/host-text-pack.patch` |
 | Renderer | https://github.com/thebabyhippo303/eye-of-providence | `v0.1.21` |
 | Lifter | https://github.com/thebabyhippo303/Nimbus-Lifter | `3afce85e80091062fe991789825548c9d95c1408` |
-| Shader list (Android) | https://github.com/thebabyhippo303/Bionicle-GC-Recomp, taken from the `v0.1.1` Android release | `1be64c22a2717ab099360464bc7389ed6f5e894371d48617304cd255e1026cb2` (file SHA-256) |
 | SDL 3.4.10 | https://github.com/libsdl-org/SDL | `12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785` (archive SHA-256) |
 
 ## Third-party files in this repository
@@ -30,3 +29,6 @@ Modified from https://github.com/thebabyhippo303/Bionicle-GC-Recomp at commit `3
 | `launcher/import/src/third_party/unrar` | UnRAR 7.3.2, opens RAR archives. It may not be used to make a RAR archiver, by Alexander Roshal | LicenseRef-UnRAR |
 
 The icons are drawn by a program from the game's name and code. They contain no game art.
+
+The Spanish text (`text/`) is this project's own translation. The added letters are described as pieces of the game's own; the
+fonts themselves are only in the player's disc.
